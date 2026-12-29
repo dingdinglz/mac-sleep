@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+.DS_Store
+DerivedData/
+outputs/
+*.xcuserstate
+xcuserdata/
+# Original requirements include personal screenshots and local paths.
+/需求.md
+/image-*.png
