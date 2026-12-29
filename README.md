@@ -41,7 +41,7 @@ swift test
 open "outputs/长明.app"
 ```
 
-构建产物为 `outputs/长明.app`、`outputs/MacSleep-1.0.0-macOS.zip` 和对应的 SHA-256 校验文件。可以将应用移到「应用程序」后再开启登录项。本地构建采用 ad-hoc 签名，未做 Developer ID 签名和 Apple 公证。从其他机器下载的构建可能触发 Gatekeeper，建议在自己的 Mac 上从源码构建。
+构建产物为 `outputs/长明.app`、`outputs/MacSleep-1.0.1-macOS.zip` 和对应的 SHA-256 校验文件。可以将应用移到「应用程序」后再开启登录项。本地构建采用 ad-hoc 签名，未做 Developer ID 签名和 Apple 公证。从其他机器下载的构建可能触发 Gatekeeper，建议在自己的 Mac 上从源码构建。
 
 仅查看当前值，且不申请管理员权限，可运行以下命令。
 

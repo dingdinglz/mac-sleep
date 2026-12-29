@@ -44,6 +44,7 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
     private let model: PanelModel
     private let popover = NSPopover()
     private var fallback: NSPanel?
+    private let anchor = MenuBarAnchor()
     private var waitingForAuthorization = false
     private var quitApproved = false
     private var lastSymbol: String?
@@ -77,7 +78,7 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         Task {
             // AppKit creates the status item with a zero-height window until
             // the system menu bar has laid it out, often several frames later.
-            for _ in 0..<12 where !hasMenuAnchor {
+            for _ in 0..<12 where menuPosition() == nil {
                 try? await Task.sleep(for: .milliseconds(35))
             }
             present()
@@ -104,7 +105,9 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         } else if popover.isShown || fallback?.isVisible == true {
             hide()
         } else {
-            showAndRefresh()
+            let click = event?.type == .leftMouseUp ? NSEvent.mouseLocation : nil
+            present(at: menuPosition(click: click))
+            model.refresh()
         }
     }
 
@@ -113,27 +116,22 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         model.refresh()
     }
 
-    private var hasMenuAnchor: Bool {
-        guard item.isVisible, let frame = item.button?.window?.frame, !frame.isEmpty else { return false }
-        // A full-screen Space may park the proxy menu just above its display.
-        // The first provisional frame at (0, -height) is not a usable anchor.
-        return NSScreen.screens.contains { screen in
-            let bounds = screen.frame
-            return bounds.minX <= frame.midX && frame.midX <= bounds.maxX
-                && abs(frame.maxY - bounds.maxY) <= max(96, 3 * frame.height)
-        }
+    private func menuPosition(click: NSPoint? = nil) -> NSPoint? {
+        guard item.isVisible, let frame = item.button?.window?.frame else { return nil }
+        return MenuBarPlacement.point(
+            for: frame, click: click, screens: NSScreen.screens.map { ($0.frame, $0.visibleFrame) })
     }
 
-    private func present() {
+    private func present(at position: NSPoint? = nil) {
+        let point = position ?? menuPosition()
         NSApp.activate()
-        if hasMenuAnchor, let button = item.button {
+        if let point, !popover.isShown {
             fallback?.orderOut(nil)
-            if !popover.isShown {
-                popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-            }
-            popover.contentViewController?.view.window?.makeKey()
+            anchor.show(popover, at: point)
         }
-        if !popover.isShown {
+        if popover.isShown {
+            popover.contentViewController?.view.window?.makeKey()
+        } else {
             // A hidden status item (or a full menu bar) must not make the
             // application unreachable when opened from Finder.
             if fallback == nil {
@@ -364,6 +362,46 @@ extension MenuBarDelegate {
         await settled()
         checkLayout("restored")
         check(model.status?.mode == .normal && model.status?.live.adapterMinutes == 15)
+
+        // Recreate an auto-hidden menu on every connected display. Keep the
+        // same popover open across changes; a reopen would mask a lost anchor.
+        let screens = NSScreen.screens.map { (frame: $0.frame, visibleFrame: $0.visibleFrame) }
+        for screen in screens {
+            hide()
+            let proxy = NSRect(x: screen.frame.midX, y: screen.frame.maxY + 32, width: 38, height: 30)
+            guard let point = MenuBarPlacement.point(for: proxy, screens: screens) else {
+                print("FAIL no menu position", proxy)
+                exit(1)
+            }
+            present(at: point)
+            await settled()
+            guard let window = popover.contentViewController?.view.window, popover.isShown else {
+                print("FAIL no popover", screen.frame)
+                exit(1)
+            }
+            let initial = window.frame
+            check(abs(initial.midX - point.x) <= 1 && abs(initial.maxY - point.y) < 20)
+            func checkPosition(_ name: String) {
+                let frame = window.frame
+                print(name, "panel", frame, "display", screen.frame)
+                check(popover.isShown && window.isVisible && popover.contentViewController?.view.window === window)
+                check(screen.frame.contains(frame))
+                check(abs(frame.minX - initial.minX) <= 1 && abs(frame.maxY - initial.maxY) <= 1)
+            }
+            checkPosition("pinned normal")
+            model.mainAction()
+            await settled()
+            check(model.status?.mode == .awake && window.frame.height > initial.height)
+            checkPosition("pinned awake")
+            model.toggleSavedValues()
+            await settled()
+            checkPosition("pinned backup")
+            model.mainAction()
+            await settled()
+            check(model.status?.mode == .normal && window.frame.size == initial.size)
+            checkPosition("pinned restored")
+        }
+
         model.mainAction()
         await settled()
         var finished = false

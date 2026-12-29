@@ -12,5 +12,6 @@ let package = Package(
         .target(name: "SleepCore"),
         .executableTarget(name: "MacSleep", dependencies: ["SleepCore"]),
         .testTarget(name: "SleepCoreTests", dependencies: ["SleepCore"]),
+        .testTarget(name: "MacSleepTests", dependencies: ["MacSleep"]),
     ]
 )
