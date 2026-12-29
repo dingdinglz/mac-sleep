@@ -24,11 +24,13 @@ struct SleepPanel: View {
                 if let error = model.error {
                     message(error, isError: true)
                 } else if reviewing {
-                    message("没有找到此前的备份。请确认以上时间，应用后将恢复系统睡眠。", isError: false)
+                    message("没有历史备份，请确认普通模式下的时间。", isError: false)
                 } else if status?.mode == .unmanaged {
-                    message("常亮已在应用外开启。首次切回普通模式时，可自行指定时间。", isError: false)
+                    message("常亮已在应用外开启，首次恢复需确认时间。", isError: false)
                 } else if status?.mode == .interrupted {
-                    message("系统设置和常亮模式不一致。原设置仍在，可以从备份恢复。", isError: true)
+                    message("设置已变化，可从备份恢复普通模式。", isError: true)
+                } else if status?.mode == .awake {
+                    message("离开时请手动锁屏，合盖前请恢复普通模式。", isError: false)
                 }
                 actions.padding(.top, 14)
                 footer.padding(.top, 12)
@@ -116,7 +118,7 @@ struct SleepPanel: View {
                 .foregroundStyle(secondary)
                 .font(.system(size: 12, weight: .medium))
             Spacer()
-            if status.restore != nil {
+            if let backup = status.restore {
                 Button(action: model.toggleSavedValues) {
                     HStack(spacing: 4) {
                         Image(systemName: model.showSavedValues ? "arrow.uturn.backward" : "clock.arrow.circlepath")
@@ -127,6 +129,7 @@ struct SleepPanel: View {
                 }
                 .buttonStyle(FeedbackStyle())
                 .disabled(model.isBusy)
+                .help("备份于 " + backup.savedAt.formatted(date: .abbreviated, time: .shortened))
             }
         }
         .frame(height: 18)
@@ -144,8 +147,10 @@ struct SleepPanel: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(field.tint)
                         .frame(width: 26, height: 26)
-                        .background(field.tint.opacity(scheme == .dark ? 0.23 : 0.11),
-                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .background(
+                            field.tint.opacity(scheme == .dark ? 0.23 : 0.11),
+                            in: RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        )
                         .accessibilityHidden(true)
                     Text(field.title).font(.system(size: 13))
                     Spacer(minLength: 4)
@@ -166,8 +171,10 @@ struct SleepPanel: View {
                 }
             }
         }
-        .background(scheme == .dark ? Color(rgb: 0x2a2d3a) : .white,
-                    in: RoundedRectangle(cornerRadius: 13, style: .continuous))
+        .background(
+            scheme == .dark ? Color(rgb: 0x2a2d3a) : .white,
+            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
+        )
         .overlay {
             RoundedRectangle(cornerRadius: 13, style: .continuous)
                 .strokeBorder(secondary.opacity(0.11), lineWidth: 0.7)
@@ -259,15 +266,17 @@ struct SleepPanel: View {
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity).frame(height: 40)
                     .background(
-                        LinearGradient(colors: daylight ? [Color(rgb: 0x465792), Color(rgb: 0x303d72)] :
-                                        [Color(rgb: 0x536de1), Color(rgb: 0x4258c9)],
-                                       startPoint: .leading, endPoint: .trailing),
+                        LinearGradient(
+                            colors: daylight
+                                ? [Color(rgb: 0x465792), Color(rgb: 0x303d72)]
+                                : [Color(rgb: 0x536de1), Color(rgb: 0x4258c9)],
+                            startPoint: .leading, endPoint: .trailing),
                         in: RoundedRectangle(cornerRadius: 11, style: .continuous)
                     )
                     .contentShape(RoundedRectangle(cornerRadius: 11))
                 }
                 .buttonStyle(FeedbackStyle())
-                .accessibilityHint(reviewing ? "写入所选的三个时间并允许系统睡眠" : "")
+                .accessibilityHint(reviewing ? "应用所选时间并允许系统睡眠" : "")
             }
             if !reviewing, let status, status.mode == .unmanaged, !status.live.isFullyAwake, status.authorized {
                 Button("将各项时间全部设为永不", action: model.completeAwake)
@@ -296,7 +305,7 @@ struct SleepPanel: View {
             }
             .buttonStyle(FeedbackStyle())
             .keyboardShortcut("q")
-            .disabled(model.isBusy && model.work != .authorize)
+            .disabled(model.isBusy)
             .help("退出长明  ⌘Q")
         }
         .font(.system(size: 12))

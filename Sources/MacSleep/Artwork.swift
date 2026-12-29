@@ -18,8 +18,10 @@ enum Artwork {
         let denied = Status(live: normal, restore: nil, authorized: false)
         let recovery = Status(live: normal, restore: saved, authorized: true)
 
-        for (name, status) in [("Normal", home), ("Awake", awake), ("External", external),
-                               ("Review", external), ("Recovery", recovery), ("Locked", denied), ("Backup", awake)] {
+        for (name, status) in [
+            ("Normal", home), ("Awake", awake), ("External", external),
+            ("Review", external), ("Recovery", recovery), ("Locked", denied), ("Backup", awake),
+        ] {
             let model = PanelModel(controller: .demonstration(), initial: status)
             if name == "Review" { model.mainAction() }
             if name == "Backup" { model.toggleSavedValues() }
@@ -41,8 +43,9 @@ enum Artwork {
 
     static func hostedPNG<V: View>(_ content: V, scheme: ColorScheme, at url: URL) throws {
         let view = NSHostingView(rootView: content)
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize),
-                              styleMask: .borderless, backing: .buffered, defer: false)
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: view.fittingSize),
+            styleMask: .borderless, backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: scheme == .dark ? .darkAqua : .aqua)
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -59,7 +62,8 @@ enum Artwork {
         let renderer = ImageRenderer(content: view)
         renderer.scale = scale
         guard let image = renderer.cgImage,
-              let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else {
+            let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        else {
             throw SleepError("无法渲染 \(url.lastPathComponent)")
         }
         try data.write(to: url, options: .atomic)

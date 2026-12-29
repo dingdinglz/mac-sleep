@@ -22,11 +22,11 @@ struct MacSleepApp {
         let model: PanelModel
         #if DEBUG
         if args.contains("--render") {
-            do { try Artwork.render() }
-            catch { fatalError("无法导出预览：\(error)") }
+            do { try Artwork.render() } catch { fatalError("无法导出预览：\(error)") }
             return
         }
-        let demo = args.contains("--demo") || args.contains("--check-ui")
+        let demo =
+            args.contains("--demo") || args.contains("--check-ui")
             || Bundle.main.bundleIdentifier == "io.github.dingdinglz.MacSleep.InterfaceCheck"
         model = demo ? PanelModel(controller: .demonstration(), demo: true) : PanelModel()
         #else
@@ -133,9 +133,10 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
             // A hidden status item (or a full menu bar) must not make the
             // application unreachable when opened from Finder.
             if fallback == nil {
-                let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 360, height: 430),
-                                     styleMask: [.titled, .closable, .utilityWindow],
-                                     backing: .buffered, defer: true)
+                let window = NSPanel(
+                    contentRect: NSRect(x: 0, y: 0, width: 360, height: 430),
+                    styleMask: [.titled, .closable, .utilityWindow],
+                    backing: .buffered, defer: true)
                 window.title = "长明"
                 window.contentViewController = NSHostingController(rootView: SleepPanel(model: model))
                 window.isReleasedWhenClosed = false
@@ -222,7 +223,7 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if model.work == .enable || model.work == .restore { return .terminateCancel }
+        if model.isBusy { return .terminateCancel }
         guard !quitApproved, let status = model.status, status.restore != nil else { return .terminateNow }
         hide()
         let alert = NSAlert()
@@ -268,8 +269,9 @@ extension MenuBarDelegate {
         func checkLayout(_ name: String) {
             let view = popover.isShown ? popover.contentViewController?.view : fallback?.contentViewController?.view
             guard let view, view.window?.isVisible == true else {
-                print("No window at step", name, "active", NSApp.isActive, "shown", popover.isShown,
-                      "content:", popover.contentSize, "fallback:", fallback?.frame as Any)
+                print(
+                    "No window at step", name, "active", NSApp.isActive, "shown", popover.isShown,
+                    "content:", popover.contentSize, "fallback:", fallback?.frame as Any)
                 exit(1)
             }
             let actual = view.bounds.size

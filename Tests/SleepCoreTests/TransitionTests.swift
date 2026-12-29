@@ -1,9 +1,11 @@
 import Foundation
 import Testing
+
 @testable import SleepCore
 
-private let original = PowerSettings(sleepDisabled: false, screenSaverSeconds: 135,
-                                batteryMinutes: 7, adapterMinutes: 23)
+private let original = PowerSettings(
+    sleepDisabled: false, screenSaverSeconds: 135,
+    batteryMinutes: 7, adapterMinutes: 23)
 
 // The controller serializes all calls. Tests inspect the fixture only after
 // awaiting the controller, including after both concurrent requests return.
@@ -57,6 +59,32 @@ private final class Fixture: SystemAccess, RestoreStore, @unchecked Sendable {
 }
 
 struct TransitionTests {
+    @Test func separateControllersRestoreFromDiskAndRefuseConflictingAccess() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let f = Fixture()
+        let store = FileRestoreStore(directory: directory)
+        let first = SleepController(system: f, store: store)
+        _ = try await first.enable()
+        let next = SleepController(system: f, store: FileRestoreStore(directory: directory))
+        let reloaded = try await next.inspect()
+        #expect(reloaded.restore?.settings == original)
+        #expect(reloaded.mode == .awake)
+        let held = open(directory.path, O_RDONLY | O_DIRECTORY)
+        try #require(held >= 0)
+        defer { Darwin.close(held) }
+        let result = flock(held, LOCK_EX | LOCK_NB)
+        try #require(result == 0, "flock errno \(errno)")
+        await #expect(throws: SleepError.self) { try await next.restore() }
+        #expect(f.live == original.awake)
+        #expect(try store.load()?.settings == original)
+        let unlock = flock(held, LOCK_UN)
+        try #require(unlock == 0)
+        _ = try await next.restore()
+        #expect(f.live == original)
+        #expect(try store.load() == nil)
+    }
+
     @Test func roundTripKeepsDifferentTimesAndUsesOneAuthorization() async throws {
         let f = Fixture()
         f.authorized = false

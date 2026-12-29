@@ -40,15 +40,17 @@ package struct PowerSettings: Codable, Equatable, Sendable {
 
     func validate() throws {
         guard (0...999_999_999).contains(adapterMinutes),
-              (0...999_999_999).contains(batteryMinutes ?? 0),
-              (0...Int(Int32.max)).contains(screenSaverSeconds ?? 0) else {
+            (0...999_999_999).contains(batteryMinutes ?? 0),
+            (0...Int(Int32.max)).contains(screenSaverSeconds ?? 0)
+        else {
             throw SleepError("发现无效的时间设置，已停止操作。")
         }
     }
 
     package var awake: PowerSettings {
-        PowerSettings(sleepDisabled: true, screenSaverSeconds: 0,
-                 batteryMinutes: batteryMinutes.map { _ in 0 }, adapterMinutes: 0)
+        PowerSettings(
+            sleepDisabled: true, screenSaverSeconds: 0,
+            batteryMinutes: batteryMinutes.map { _ in 0 }, adapterMinutes: 0)
     }
 
     package var normal: PowerSettings {

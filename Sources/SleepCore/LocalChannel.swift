@@ -6,6 +6,7 @@ import Foundation
 final class PrivateListener {
     let path: String
     private var descriptor: Int32
+    private var closed = false
     private static let unavailable = SleepError("无法建立本地授权通道，请重新打开长明。")
 
     init() throws {
@@ -31,7 +32,8 @@ final class PrivateListener {
             }
         }
         guard bound == 0, fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0,
-              fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0, listen(descriptor, 1) == 0 else {
+            fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0, listen(descriptor, 1) == 0
+        else {
             close()
             throw Self.unavailable
         }
@@ -60,6 +62,8 @@ final class PrivateListener {
     }
 
     func close() {
+        guard !closed else { return }
+        closed = true
         if descriptor >= 0 { Darwin.close(descriptor) }
         descriptor = -1
         unlink(path)
@@ -74,17 +78,20 @@ final class LocalChannel {
     private var descriptor: Int32
     var isOpen: Bool {
         guard descriptor >= 0 else { return false }
-        var status = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
-        return poll(&status, 1, 0) >= 0 && status.revents & Int16(POLLHUP | POLLERR | POLLNVAL) == 0
+        var byte: UInt8 = 0
+        let count = recv(descriptor, &byte, 1, MSG_PEEK | MSG_DONTWAIT)
+        return count > 0 || (count < 0 && (errno == EAGAIN || errno == EINTR))
     }
 
     init(descriptor: Int32) throws {
         self.descriptor = descriptor
         var enabled: Int32 = 1
         guard fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0,
-              fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0,
-              setsockopt(descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled,
-                         socklen_t(MemoryLayout.size(ofValue: enabled))) == 0 else {
+            fcntl(descriptor, F_SETFL, O_NONBLOCK) == 0,
+            setsockopt(
+                descriptor, SOL_SOCKET, SO_NOSIGPIPE, &enabled,
+                socklen_t(MemoryLayout.size(ofValue: enabled))) == 0
+        else {
             close()
             throw Self.disconnected
         }

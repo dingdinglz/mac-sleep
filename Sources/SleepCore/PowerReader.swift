@@ -10,9 +10,11 @@ struct PowerReader {
 
     /// pmset may show only the connected adapter even when an internal
     /// battery exists. Use the on-disk preferences solely for missing keys.
-    static func parse(general: String, custom: String, preferences: [String: Any],
-                      hasBattery: Bool) throws -> Profiles {
-        let unreadable = SleepError("无法完整读取电源配置，未修改任何设置。")
+    static func parse(
+        general: String, custom: String, preferences: [String: Any],
+        hasBattery: Bool
+    ) throws -> Profiles {
+        let unreadable = SleepError("无法完整读取电源配置。")
         var disabled: Bool?
         for line in general.split(whereSeparator: \.isNewline) {
             let fields = line.split(whereSeparator: \.isWhitespace)
@@ -27,7 +29,8 @@ struct PowerReader {
             if let number = global?["SleepDisabled"] as? NSNumber, number == 0 || number == 1 {
                 disabled = number.boolValue
             } else if global?["SleepDisabled"] == nil && general.contains("System-wide power settings:")
-                        && general.contains("Currently in use:") {
+                && general.contains("Currently in use:")
+            {
                 // pmset omits this optional flag before the first explicit write.
                 disabled = false
             }
@@ -54,14 +57,16 @@ struct PowerReader {
             if let value = values[source] { return value }
             let profile = preferences[source] as? [String: Any]
             guard let value = profile?["Display Sleep Timer"] as? NSNumber,
-                  let minutes = Int(value.stringValue), minutes >= 0 else { throw unreadable }
+                let minutes = Int(value.stringValue), minutes >= 0
+            else { throw unreadable }
             return minutes
         }
         guard let disabled else { throw unreadable }
         let needsBattery = batteryListed || hasBattery || preferences["Battery Power"] != nil
-        return try Profiles(sleepDisabled: disabled,
-                            battery: needsBattery ? minutes("Battery Power") : nil,
-                            adapter: minutes("AC Power"))
+        return try Profiles(
+            sleepDisabled: disabled,
+            battery: needsBattery ? minutes("Battery Power") : nil,
+            adapter: minutes("AC Power"))
     }
 
     static func read() throws -> Profiles {
@@ -70,7 +75,8 @@ struct PowerReader {
         let path = URL(fileURLWithPath: "/Library/Preferences/com.apple.PowerManagement.plist")
         var preferences: [String: Any] = [:]
         if let data = try? Data(contentsOf: path),
-           let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any] {
+            let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        {
             preferences = plist
         }
         let hasBattery = custom.contains("Battery Power:") || preferences["Battery Power"] != nil
@@ -88,6 +94,9 @@ struct PowerReader {
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
         try process.run()
+        let timeout = DispatchWorkItem { if process.isRunning { process.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 5, execute: timeout)
+        defer { timeout.cancel() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0, let text = String(data: data, encoding: .utf8), !text.isEmpty else {
@@ -113,7 +122,8 @@ struct ScreenSaver {
         }
         guard let raw = CFPreferencesCopyValue(key, domain, user, host) else { return nil }
         guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              let value = Int(number.stringValue), value >= 0 else {
+            let value = Int(number.stringValue), value >= 0
+        else {
             throw SleepError("屏幕保护程序的时间格式不受支持，未覆盖原设置。")
         }
         return value
@@ -142,8 +152,9 @@ final class MacSystem: SystemAccess {
 
     func read() throws -> PowerSettings {
         let power = try PowerReader.read()
-        return try PowerSettings(sleepDisabled: power.sleepDisabled, screenSaverSeconds: saver.read(),
-                            batteryMinutes: power.battery, adapterMinutes: power.adapter)
+        return try PowerSettings(
+            sleepDisabled: power.sleepDisabled, screenSaverSeconds: saver.read(),
+            batteryMinutes: power.battery, adapterMinutes: power.adapter)
     }
 
     func apply(_ change: Change) throws {

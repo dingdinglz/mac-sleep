@@ -45,10 +45,12 @@ struct LiveCheck {
             guard try FileRestoreStore().load() == nil, try mac.read() == initial else {
                 throw SleepError("前置状态不符，测试未启动。")
             }
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
-                                                   attributes: [.posixPermissions: 0o700])
-            try JSONEncoder().encode(initial).write(to: directory.appendingPathComponent("before.json"),
-                                                   options: .withoutOverwriting)
+            try FileManager.default.createDirectory(
+                at: directory, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+            try JSONEncoder().encode(initial).write(
+                to: directory.appendingPathComponent("before.json"),
+                options: .withoutOverwriting)
             report("Before saved at \(directory.path)/before.json")
             report("Waiting for the single macOS authorization…")
             let status = try await controller.authorize()
@@ -59,7 +61,8 @@ struct LiveCheck {
             report("PASS  normal: sleep allowed / saver 300s / battery 7m / adapter 15m")
             let awake = try await controller.enable()
             guard awake.restore?.settings == normal, try store.load()?.settings == normal,
-                  try mac.read() == initial else { throw SleepError("常亮或备份未匹配。") }
+                try mac.read() == initial
+            else { throw SleepError("常亮或备份未匹配。") }
             report("PASS  awake: sleep disabled / all three timers 0 / backup matches")
             let restored = try await controller.restore()
             guard restored.live == normal, try mac.read() == normal, try store.load() == nil else {
@@ -77,8 +80,7 @@ struct LiveCheck {
                 // Keep a failed transition from leaving a partial configuration.
                 if try mac.read() != initial {
                     for change in try mac.read().changes(to: initial) {
-                        do { try mac.apply(change) }
-                        catch { report("Cleanup error: \(error.localizedDescription)") }
+                        do { try mac.apply(change) } catch { report("Cleanup error: \(error.localizedDescription)") }
                     }
                 }
                 guard try mac.read() == initial else { throw SleepError("请检查原值备份。") }

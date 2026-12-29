@@ -1,9 +1,22 @@
 import Darwin
 import Foundation
 import Testing
+
 @testable import SleepCore
 
 struct AdminChannelTests {
+    @Test func socketLosesAuthorizationImmediatelyOnPeerExit() throws {
+        var sockets = [Int32](repeating: -1, count: 2)
+        try #require(socketpair(AF_UNIX, SOCK_STREAM, 0, &sockets) == 0)
+        let channel = try LocalChannel(descriptor: sockets[0])
+        #expect(channel.isOpen)
+        Darwin.close(sockets[1])
+        #expect(!channel.isOpen)
+        #expect(throws: SleepError.self) { try channel.writeLine("ignored") }
+        channel.close()
+        #expect(!channel.isOpen)
+    }
+
     @Test func validatesPowerRequestBoundaries() throws {
         #expect(try PowerCommand.disableSleep(true).message() == "sleep 1")
         #expect(try PowerCommand.disableSleep(false).message() == "sleep 0")
@@ -36,10 +49,10 @@ struct AdminChannelTests {
             try? FileManager.default.removeItem(at: log)
         }
         let stub = """
-        #!/bin/sh
-        echo "$*" >> '\(log.path)'
-        [ "$*" != "-b displaysleep 42" ]
-        """
+            #!/bin/sh
+            echo "$*" >> '\(log.path)'
+            [ "$*" != "-b displaysleep 42" ]
+            """
         try stub.write(to: recorder, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: recorder.path)
         let command = AdminSession.command(endpoint: listener.path)
@@ -53,22 +66,31 @@ struct AdminChannelTests {
         let channel = try listener.acceptWorker(from: process, requiredUID: getuid())
         defer { channel.close() }
         try #require(try channel.readLine() == "READY")
+        if ProcessInfo.processInfo.environment["MACSLEEP_CHECK_LONG_SESSION"] == "1" {
+            // Optional endurance check. Keep a real, non-root osascript and
+            // zsh session idle beyond a five-minute authentication grace period.
+            try channel.writeLine("sleep 2")
+            try #require(try channel.readLine() == "INVALID")
+            Thread.sleep(forTimeInterval: 310)
+            try #require(process.isRunning && channel.isOpen)
+        }
         for (request, reply) in [
             ("sleep 1", "OK"), ("battery 0", "OK"), ("adapter 0", "OK"),
             ("sleep 0", "OK"), ("adapter 17", "OK"), ("battery 42", "FAIL"),
             ("sleep 2", "INVALID"), ("adapter -10", "INVALID"), ("", "INVALID"),
             ("battery 1; exit", "INVALID"), ("battery 1 2", "INVALID"),
             ("arbitrary command", "INVALID"), ("adapter 1000000000", "INVALID"),
-            ("battery 9", "OK")
+            ("battery 9", "OK"),
         ] {
             try channel.writeLine(request)
             #expect(try channel.readLine() == reply)
         }
         let logged = try String(contentsOf: log, encoding: .utf8)
-        #expect(logged.split(separator: "\n") == [
-            "disablesleep 1", "-b displaysleep 0", "-c displaysleep 0",
-            "disablesleep 0", "-c displaysleep 17", "-b displaysleep 42", "-b displaysleep 9"
-        ])
+        #expect(
+            logged.split(separator: "\n") == [
+                "disablesleep 1", "-b displaysleep 0", "-c displaysleep 0",
+                "disablesleep 0", "-c displaysleep 17", "-b displaysleep 42", "-b displaysleep 9",
+            ])
         channel.close()
         for _ in 0..<100 where process.isRunning { Thread.sleep(forTimeInterval: 0.02) }
         try #require(!process.isRunning)

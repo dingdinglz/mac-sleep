@@ -35,8 +35,9 @@ package actor SleepController {
     }
 
     private func status(_ live: PowerSettings, restore: RestorePoint?) -> Status {
-        Status(live: live, restore: restore, authorized: system.authorized,
-               lastScreenSaverDelay: system.lastScreenSaverDelay)
+        Status(
+            live: live, restore: restore, authorized: system.authorized,
+            lastScreenSaverDelay: system.lastScreenSaverDelay)
     }
 
     package func authorize() throws -> Status {
@@ -47,8 +48,12 @@ package actor SleepController {
     package func close() { system.close() }
 
     package func enable() throws -> Status {
+        try store.withExclusiveAccess { try enableLocked() }
+    }
+
+    private func enableLocked() throws -> Status {
         let before = try inspect()
-        if before.mode == .awake || before.live.isFullyAwake { return before }
+        if before.mode == .awake || (before.mode == .unmanaged && before.live.isFullyAwake) { return before }
         guard before.restore == nil else {
             throw SleepError("上一次切换尚未恢复。请先恢复普通模式。")
         }
@@ -78,6 +83,10 @@ package actor SleepController {
     /// The first switch out of pre-existing manual always-on mode requires
     /// a user-reviewed plan. A saved snapshot always takes precedence.
     package func restore(manual: PowerSettings? = nil, expected: PowerSettings? = nil) throws -> Status {
+        try store.withExclusiveAccess { try restoreLocked(manual: manual, expected: expected) }
+    }
+
+    private func restoreLocked(manual: PowerSettings?, expected: PowerSettings?) throws -> Status {
         let before = try inspect()
         if let expected, before.live != expected {
             throw SleepError("系统设置已变化，请刷新后重新确认。")
@@ -109,11 +118,9 @@ package actor SleepController {
         var firstError: Error?
         // A failure on one preference shouldn't prevent restoration of the rest.
         for change in try current.changes(to: target) {
-            do { try system.apply(change) }
-            catch { if firstError == nil { firstError = error } }
+            do { try system.apply(change) } catch { if firstError == nil { firstError = error } }
         }
-        do { try verify(target) }
-        catch { throw firstError ?? error }
+        do { try verify(target) } catch { throw firstError ?? error }
     }
 
     private func verify(_ target: PowerSettings) throws {

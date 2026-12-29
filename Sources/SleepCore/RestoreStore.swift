@@ -2,9 +2,15 @@ import Darwin
 import Foundation
 
 protocol RestoreStore {
+    func withExclusiveAccess<T>(_ body: () throws -> T) throws -> T
     func load() throws -> RestorePoint?
     func save(_ point: RestorePoint) throws
     func clear() throws
+}
+
+extension RestoreStore {
+    // In-memory stores belong to one controller and are already actor-isolated.
+    func withExclusiveAccess<T>(_ body: () throws -> T) throws -> T { try body() }
 }
 
 struct FileRestoreStore: RestoreStore {
@@ -13,6 +19,29 @@ struct FileRestoreStore: RestoreStore {
 
     init(directory: URL = URL.applicationSupportDirectory.appendingPathComponent("MacSleep", isDirectory: true)) {
         self.directory = directory
+    }
+
+    private func ensureDirectory() throws {
+        try FileManager.default.createDirectory(
+            at: directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+    }
+
+    func withExclusiveAccess<T>(_ body: () throws -> T) throws -> T {
+        // Serialize the entire read/modify/verify sequence across copies of
+        // the app. A crash releases the descriptor without stale lock files.
+        try ensureDirectory()
+        let fd = open(directory.path, O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
+        guard fd >= 0 else { throw SleepError("无法打开备份目录，请检查访问权限。") }
+        defer { Darwin.close(fd) }
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
+            guard errno == EWOULDBLOCK else { throw SleepError("无法锁定备份目录，请检查访问权限。") }
+            throw SleepError("另一个长明进程正在切换模式，请稍后重试。")
+        }
+        // Do not wait for the last descriptor reference to disappear. A
+        // concurrently spawning process can briefly keep a copy until exec.
+        defer { flock(fd, LOCK_UN) }
+        return try body()
     }
 
     func load() throws -> RestorePoint? {
@@ -35,8 +64,7 @@ struct FileRestoreStore: RestoreStore {
         let fm = FileManager.default
         let staging = directory.appendingPathComponent(".\(UUID().uuidString).tmp")
         do {
-            try fm.createDirectory(at: directory, withIntermediateDirectories: true,
-                                   attributes: [.posixPermissions: 0o700])
+            try ensureDirectory()
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
             let data = try encoder.encode(point)

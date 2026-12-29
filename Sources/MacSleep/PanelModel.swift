@@ -42,8 +42,14 @@ final class PanelModel: ObservableObject {
 
     func mainAction() {
         guard !isBusy else { return }
-        guard let status else { run(.refresh); return }
-        if !status.authorized { run(.authorize); return }
+        guard let status else {
+            run(.refresh)
+            return
+        }
+        if !status.authorized {
+            run(.authorize)
+            return
+        }
         switch status.mode {
         case .normal: run(.enable)
         case .unmanaged:
