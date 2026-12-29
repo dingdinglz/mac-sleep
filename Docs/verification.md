@@ -16,17 +16,19 @@
 
 整个往返使用同一条授权连接，执行 16 次写入。结束后，独立执行的 `pmset -g custom` 与测试前输出完全一致，`pmset -g` 的 `SleepDisabled` 为 1，`defaults -currentHost read com.apple.screensaver idleTime` 为 0。正式备份目录没有测试记录。
 
-这项测试验证了系统数值和备份恢复。未实际合盖、耗尽电池或等待整晚。后续加入的跨进程互斥保护使用临时目录和隔离测试验证，未再次请求真机授权。
+这项测试验证了系统数值和备份恢复。未实际合盖、耗尽电池或等待整晚。后续加入的跨进程互斥保护和备份读回检查使用临时目录和隔离测试验证，未再次请求真机授权。
 
 ## 自动化和界面测试
 
 | 检查 | 验证内容 |
 | --- | --- |
-| `swift test`、`swift test -c release` | 两种配置下各 24 项测试。覆盖命令解析、备份文件完整性、重复点击、写入失败、回退和重新打开后的恢复 |
+| `swift test`、`swift test -c release` | 两种配置下各 25 项测试。覆盖命令解析、备份文件完整性、重复点击、写入失败、回退和重新打开后的恢复 |
 | `Scripts/check-ui.sh` | 在真实 macOS 桌面上打开独立调试应用，使用内存设置。验证菜单栏按钮收放、LaunchServices 再次打开同一进程、首次选值、查看备份、切换、恢复并退出的逻辑和面板尺寸 |
 | `swift run MacSleep --render` | 从实际界面组件生成明暗两套预览，共 14 张，保存在 `outputs/Previews`。首次恢复页使用 AppKit 渲染原生菜单 |
 | `Scripts/verify.sh` | 检查 ZIP 校验和、应用元数据、通用架构、代码签名、解压前后的程序和图标，并对解压后的程序运行只读诊断 |
 | `xcrun swift-format lint -r --strict Sources Tests Scripts Package.swift` | Swift 源文件格式检查 |
+
+通用包已分别运行 arm64 原生和 x86_64 Rosetta 只读诊断，两份输出一致。未在实体 Intel Mac 上测试。应用采用本地签名，未做 Apple 公证。
 
 调试时可运行 `swift run MacSleep --demo` 手动体验完整流程。演示模式只使用内存数据，不弹出管理员对话框。正式打包时会排除演示、界面检查和预览生成代码。应用不会默认注册登录项，测试也没有更改用户的登录项设置。
 
@@ -40,7 +42,7 @@
 
 ## 复测入口
 
-下列长连接测试会等待 310 秒。它运行真实的本地进程和通信协议，用记录器代替电源命令，全程不申请管理员权限。
+下列长连接测试已通过 310 秒空闲验证。它运行真实的本地进程和通信协议，用记录器代替电源命令，全程不申请管理员权限。
 
 ```bash
 MACSLEEP_CHECK_LONG_SESSION=1 swift test --filter privateSocketSessionUsesFixedCommandsAndExitsOnEOF

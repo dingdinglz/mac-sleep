@@ -46,6 +46,10 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
     private var fallback: NSPanel?
     private var waitingForAuthorization = false
     private var quitApproved = false
+    private var lastSymbol: String?
+    #if DEBUG
+    private var successfulPresentations = 0
+    #endif
 
     init(model: PanelModel) {
         self.model = model
@@ -146,6 +150,13 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
             }
             fallback?.makeKeyAndOrderFront(nil)
         }
+        #if DEBUG
+        if (popover.isShown && popover.contentViewController?.view.window?.isVisible == true)
+            || fallback?.isVisible == true
+        {
+            successfulPresentations += 1
+        }
+        #endif
     }
 
     private func hide() {
@@ -168,19 +179,24 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
             symbol = "moon.stars"
         }
         let label = model.demo ? "长明演示 · \(description)" : "长明 · \(description)"
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
-            .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
-        image?.isTemplate = true
-        item.button?.image = image
-        item.button?.toolTip = label
-        item.button?.setAccessibilityLabel(label)
+        if lastSymbol != symbol {
+            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
+                .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
+            image?.isTemplate = true
+            item.button?.image = image
+            lastSymbol = symbol
+        }
+        if item.button?.toolTip != label {
+            item.button?.toolTip = label
+            item.button?.setAccessibilityLabel(label)
+        }
 
         let reopen = waitingForAuthorization && !model.isBusy
         waitingForAuthorization = model.work == .authorize
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            if let view = self.popover.contentViewController?.view {
-                self.popover.contentSize = view.fittingSize
+            if let size = self.popover.contentViewController?.view.fittingSize, size != self.popover.contentSize {
+                self.popover.contentSize = size
             }
             if let window = self.fallback, let view = window.contentViewController?.view {
                 window.setContentSize(view.fittingSize)
@@ -227,9 +243,14 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         guard !quitApproved, let status = model.status, status.restore != nil else { return .terminateNow }
         hide()
         let alert = NSAlert()
-        alert.messageText = "退出前恢复普通模式？"
-        alert.informativeText = "直接退出会保留当前系统设置。重新打开长明后，仍可使用已保存的备份。"
-        if status.authorized { alert.addButton(withTitle: "恢复并退出") }
+        if status.authorized {
+            alert.messageText = "退出前恢复普通模式？"
+            alert.informativeText = "直接退出会保留当前系统设置。重新打开长明后，仍可使用已保存的备份。"
+            alert.addButton(withTitle: "恢复并退出")
+        } else {
+            alert.messageText = "保留当前设置并退出？"
+            alert.informativeText = "备份将保留。若要先恢复普通模式，请取消退出并在面板内授权。"
+        }
         alert.addButton(withTitle: "直接退出")
         alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
         NSApp.activate()
@@ -263,10 +284,16 @@ extension MenuBarDelegate {
             for _ in 0..<100 where model.isBusy {
                 try? await Task.sleep(for: .milliseconds(20))
             }
-            try? await Task.sleep(for: .milliseconds(500))
+            try? await Task.sleep(for: .milliseconds(150))
             check(!model.isBusy)
         }
         func checkLayout(_ name: String) {
+            // Transient popovers can be dismissed by a click in a different
+            // app. Opening is checked separately, before any second attempt.
+            if !NSApp.isActive && !popover.isShown && fallback?.isVisible != true {
+                print(name, "popover dismissed while inactive, reopening for layout")
+                present()
+            }
             let view = popover.isShown ? popover.contentViewController?.view : fallback?.contentViewController?.view
             guard let view, view.window?.isVisible == true else {
                 print(
@@ -283,17 +310,21 @@ extension MenuBarDelegate {
             check(actual.width >= 359 && actual.height + 1 >= expected.height && actual.height > 360)
             check(item.button?.image?.isTemplate == true)
         }
+        check(successfulPresentations > 0)
         await settled()
         checkLayout("launch")
         check(model.status?.mode == .unmanaged)
         item.button?.performClick(nil)
         await settled()
         check(!popover.isShown && fallback?.isVisible != true)
+        let beforeClick = successfulPresentations
         item.button?.performClick(nil)
+        check(successfulPresentations > beforeClick)
         await settled()
         checkLayout("menu click")
         hide()
         await settled()
+        let beforeReopen = successfulPresentations
         if Bundle.main.bundleIdentifier == "io.github.dingdinglz.MacSleep.InterfaceCheck" {
             do {
                 let instance = try await NSWorkspace.shared.openApplication(
@@ -307,6 +338,10 @@ extension MenuBarDelegate {
         } else {
             _ = applicationShouldHandleReopen(NSApp, hasVisibleWindows: false)
         }
+        for _ in 0..<100 where successfulPresentations == beforeReopen {
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+        check(successfulPresentations > beforeReopen)
         await settled()
         checkLayout("reopen")
         model.mainAction()

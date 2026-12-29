@@ -61,7 +61,7 @@ package actor SleepController {
         let target = before.live.awake
         let changes = try before.live.changes(to: target)
         let point = RestorePoint(before.live)
-        try store.save(point)
+        try persist(point)
         do {
             for change in changes { try system.apply(change) }
             try verify(target)
@@ -102,7 +102,7 @@ package actor SleepController {
             }
             _ = try before.live.changes(to: manual)
             target = manual
-            try store.save(RestorePoint(manual))
+            try persist(RestorePoint(manual))
         }
         do {
             try restoreAndVerify(target)
@@ -111,6 +111,13 @@ package actor SleepController {
         }
         try store.clear()
         return status(target, restore: nil)
+    }
+
+    private func persist(_ point: RestorePoint) throws {
+        try store.save(point)
+        guard try store.load() == point else {
+            throw SleepError("无法验证刚保存的备份，未修改系统设置。")
+        }
     }
 
     private func restoreAndVerify(_ target: PowerSettings) throws {

@@ -17,6 +17,7 @@ private final class Fixture: SystemAccess, RestoreStore, @unchecked Sendable {
     var ignore: Change?
     var failAfterApplying: Change?
     var failOnSave = false
+    var dropBackup = false
     var failOnRead = false
     var authorized = true
     var authorizations = 0
@@ -52,13 +53,24 @@ private final class Fixture: SystemAccess, RestoreStore, @unchecked Sendable {
     func load() throws -> RestorePoint? { saved }
     func save(_ point: RestorePoint) throws {
         guard !failOnSave && saved == nil else { throw SleepError("save") }
-        saved = point
+        if !dropBackup { saved = point }
     }
     func clear() throws { saved = nil }
     func controller() -> SleepController { SleepController(system: self, store: self) }
 }
 
 struct TransitionTests {
+    @Test func aMissingBackupAfterReportedSuccessBlocksAllWrites() async {
+        let f = Fixture()
+        f.dropBackup = true
+        let app = f.controller()
+        await #expect(throws: SleepError.self) { try await app.enable() }
+        #expect(f.changes.isEmpty && f.live == original)
+        f.live = original.awake
+        await #expect(throws: SleepError.self) { try await app.restore(manual: original, expected: original.awake) }
+        #expect(f.changes.isEmpty && f.live == original.awake)
+    }
+
     @Test func separateControllersRestoreFromDiskAndRefuseConflictingAccess() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
