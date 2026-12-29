@@ -47,7 +47,7 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
     private let anchor = MenuBarAnchor()
     private var waitingForAuthorization = false
     private var quitApproved = false
-    private var lastSymbol: String?
+    private var lastIcon: MenuBarIcon?
     #if DEBUG
     private var successfulPresentations = 0
     #endif
@@ -165,24 +165,21 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
     private func update() {
         let live = model.status?.live
         let description: String
-        let symbol: String
+        let icon: MenuBarIcon
         if model.status?.mode == .interrupted || model.error != nil && live == nil {
             description = "请检查设置"
-            symbol = "exclamationmark.triangle"
+            icon = .warning
         } else if let live, live.sleepDisabled {
             description = live.isFullyAwake ? "常亮模式" : "部分常亮"
-            symbol = live.isFullyAwake ? "sun.max.fill" : "sun.haze.fill"
+            icon = live.isFullyAwake ? .awake : .partial
         } else {
             description = live == nil ? "读取中" : "普通模式"
-            symbol = "moon.stars"
+            icon = .normal
         }
         let label = model.demo ? "长明演示 · \(description)" : "长明 · \(description)"
-        if lastSymbol != symbol {
-            let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)?
-                .withSymbolConfiguration(.init(pointSize: 15, weight: .medium))
-            image?.isTemplate = true
+        if lastIcon != icon, let image = icon.image(label: label) {
             item.button?.image = image
-            lastSymbol = symbol
+            lastIcon = icon
         }
         if item.button?.toolTip != label {
             item.button?.toolTip = label
@@ -306,7 +303,15 @@ extension MenuBarDelegate {
                 check(NSScreen.screens.contains(where: { $0.frame.intersection(frame).height >= actual.height }))
             }
             check(actual.width >= 359 && actual.height + 1 >= expected.height && actual.height > 360)
-            check(item.button?.image?.isTemplate == true)
+            guard let button = item.button, let image = button.image,
+                let cellRect = button.cell?.imageRect(forBounds: button.bounds)
+            else {
+                print("FAIL missing menu bar icon")
+                exit(1)
+            }
+            check(image.isTemplate && image.alignmentRect == NSRect(origin: .zero, size: image.size))
+            check(button.bounds.contains(cellRect) && cellRect.size == image.size)
+            check(lastIcon == (model.status?.live.sleepDisabled == true ? .awake : .normal))
         }
         check(successfulPresentations > 0)
         await settled()

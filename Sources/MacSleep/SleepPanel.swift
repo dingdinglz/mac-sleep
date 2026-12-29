@@ -32,6 +32,9 @@ struct SleepPanel: View {
                 } else if status?.mode == .awake {
                     message("离开时请手动锁屏，合盖前请恢复普通模式。", isError: false)
                 }
+                if model.settingsMayBeStale && model.error == nil && !reviewing {
+                    message("若「系统设置」仍显示旧值，请退出并重开它。", isError: false)
+                }
                 actions.padding(.top, 14)
                 footer.padding(.top, 12)
             }

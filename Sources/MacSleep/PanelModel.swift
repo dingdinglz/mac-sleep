@@ -16,6 +16,7 @@ final class PanelModel: ObservableObject {
     @Published private(set) var draft: PowerSettings?
     @Published private(set) var showSavedValues = false
     private let controller: SleepController
+    private var settingsAtSwitch: NSRunningApplication?
     let demo: Bool
     var changed: () -> Void = {}
     var quit: () -> Void = {}
@@ -30,6 +31,7 @@ final class PanelModel: ObservableObject {
     var isBusy: Bool { work != nil }
     var isDay: Bool { status?.live.sleepDisabled == true && draft == nil }
     var needsReview: Bool { status?.mode == .unmanaged }
+    var settingsMayBeStale: Bool { settingsAtSwitch?.isTerminated == false }
 
     func start() {
         run(.refresh, onLaunch: true)
@@ -98,6 +100,13 @@ final class PanelModel: ObservableObject {
         guard work == nil else { return }
         let reviewed = draft
         let expected = reviewed == nil ? nil : status?.live
+        // An already-open Lock Screen pane can keep showing old timers even
+        // after pmset verifies the new values. Track only that app instance.
+        let switching = operation == .enable || operation == .restore
+        let settings =
+            switching && !demo
+            ? NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").first
+            : nil
         work = operation
         error = nil
         changed()
@@ -123,6 +132,7 @@ final class PanelModel: ObservableObject {
                 // real state. Do not optimistically flip the menu bar icon.
                 status = try? await controller.inspect()
             }
+            if completed && switching { settingsAtSwitch = settings }
             if operation == .restore { draft = nil }
             if status?.restore == nil || operation != .refresh { showSavedValues = false }
             work = nil
