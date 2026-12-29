@@ -2,7 +2,7 @@ import Foundation
 
 /// Physical settings. A missing ByHost key is different from an explicit 0.
 /// A missing battery value means this Mac has no battery profile.
-package struct Settings: Codable, Equatable, Sendable {
+package struct PowerSettings: Codable, Equatable, Sendable {
     package var sleepDisabled: Bool
     package var screenSaverSeconds: Int?
     package var batteryMinutes: Int?
@@ -46,12 +46,12 @@ package struct Settings: Codable, Equatable, Sendable {
         }
     }
 
-    package var awake: Settings {
-        Settings(sleepDisabled: true, screenSaverSeconds: 0,
+    package var awake: PowerSettings {
+        PowerSettings(sleepDisabled: true, screenSaverSeconds: 0,
                  batteryMinutes: batteryMinutes.map { _ in 0 }, adapterMinutes: 0)
     }
 
-    package var normal: Settings {
+    package var normal: PowerSettings {
         var copy = self
         copy.sleepDisabled = false
         return copy
@@ -61,7 +61,7 @@ package struct Settings: Codable, Equatable, Sendable {
 
     /// Only offer this as an editable suggestion if the app has never seen
     /// the pre-existing normal settings. Never write it automatically.
-    package func suggestedNormal(lastScreenSaverDelay: Int?) -> Settings {
+    package func suggestedNormal(lastScreenSaverDelay: Int?) -> PowerSettings {
         var draft = normal
         if screenSaverSeconds == 0 {
             draft.screenSaverSeconds = lastScreenSaverDelay.flatMap { (1...86400).contains($0) ? $0 : nil } ?? 300
@@ -75,9 +75,9 @@ package struct Settings: Codable, Equatable, Sendable {
 package struct RestorePoint: Codable, Equatable, Sendable {
     let version: Int
     package let savedAt: Date
-    package let settings: Settings
+    package let settings: PowerSettings
 
-    package init(_ settings: Settings, savedAt: Date = Date()) {
+    package init(_ settings: PowerSettings, savedAt: Date = Date()) {
         self.version = 1
         self.savedAt = savedAt
         self.settings = settings.normal
@@ -85,12 +85,12 @@ package struct RestorePoint: Codable, Equatable, Sendable {
 }
 
 package struct Status: Equatable, Sendable {
-    package let live: Settings
+    package let live: PowerSettings
     package let restore: RestorePoint?
     package let authorized: Bool
     package let lastScreenSaverDelay: Int?
 
-    package init(live: Settings, restore: RestorePoint?, authorized: Bool, lastScreenSaverDelay: Int? = nil) {
+    package init(live: PowerSettings, restore: RestorePoint?, authorized: Bool, lastScreenSaverDelay: Int? = nil) {
         self.live = live
         self.restore = restore
         self.authorized = authorized
@@ -121,8 +121,8 @@ enum Change: Equatable, Sendable {
     case adapter(Int)
 }
 
-extension Settings {
-    func changes(to other: Settings) throws -> [Change] {
+extension PowerSettings {
+    func changes(to other: PowerSettings) throws -> [Change] {
         try validate()
         try other.validate()
         guard (batteryMinutes == nil) == (other.batteryMinutes == nil) else {

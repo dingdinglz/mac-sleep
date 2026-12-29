@@ -2,13 +2,13 @@ import Foundation
 import Testing
 @testable import SleepCore
 
-private let original = Settings(sleepDisabled: false, screenSaverSeconds: 135,
+private let original = PowerSettings(sleepDisabled: false, screenSaverSeconds: 135,
                                 batteryMinutes: 7, adapterMinutes: 23)
 
 // The controller serializes all calls. Tests inspect the fixture only after
 // awaiting the controller, including after both concurrent requests return.
 private final class Fixture: SystemAccess, RestoreStore, @unchecked Sendable {
-    var live: Settings = original
+    var live: PowerSettings = original
     var saved: RestorePoint?
     var changes: [Change] = []
     var reject: [Change] = []
@@ -28,7 +28,7 @@ private final class Fixture: SystemAccess, RestoreStore, @unchecked Sendable {
 
     func close() { authorized = false }
 
-    func read() throws -> Settings {
+    func read() throws -> PowerSettings {
         if failOnRead { throw SleepError("read") }
         return live
     }
@@ -88,7 +88,7 @@ struct TransitionTests {
 
     @Test func restoreMissingSaverKeyAndNoBattery() async throws {
         let f = Fixture()
-        f.live = Settings(sleepDisabled: false, screenSaverSeconds: nil, batteryMinutes: nil, adapterMinutes: 0)
+        f.live = PowerSettings(sleepDisabled: false, screenSaverSeconds: nil, batteryMinutes: nil, adapterMinutes: 0)
         let app = f.controller()
         _ = try await app.enable()
         #expect(f.changes == [.sleepDisabled(true), .screenSaver(0)])

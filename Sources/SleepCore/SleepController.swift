@@ -5,7 +5,7 @@ protocol SystemAccess: AnyObject {
     var lastScreenSaverDelay: Int? { get }
     func authorize() throws
     func close()
-    func read() throws -> Settings
+    func read() throws -> PowerSettings
     func apply(_ change: Change) throws
 }
 
@@ -34,7 +34,7 @@ package actor SleepController {
         return status(live, restore: try store.load())
     }
 
-    private func status(_ live: Settings, restore: RestorePoint?) -> Status {
+    private func status(_ live: PowerSettings, restore: RestorePoint?) -> Status {
         Status(live: live, restore: restore, authorized: system.authorized,
                lastScreenSaverDelay: system.lastScreenSaverDelay)
     }
@@ -77,14 +77,14 @@ package actor SleepController {
 
     /// The first switch out of pre-existing manual always-on mode requires
     /// a user-reviewed plan. A saved snapshot always takes precedence.
-    package func restore(manual: Settings? = nil, expected: Settings? = nil) throws -> Status {
+    package func restore(manual: PowerSettings? = nil, expected: PowerSettings? = nil) throws -> Status {
         let before = try inspect()
         if let expected, before.live != expected {
             throw SleepError("系统设置已变化，请刷新后重新确认。")
         }
         if before.mode == .normal { return before }
         guard before.authorized else { throw SleepError("请先授权本次运行。") }
-        let target: Settings
+        let target: PowerSettings
         if let saved = before.restore {
             target = saved.settings
         } else {
@@ -104,7 +104,7 @@ package actor SleepController {
         return status(target, restore: nil)
     }
 
-    private func restoreAndVerify(_ target: Settings) throws {
+    private func restoreAndVerify(_ target: PowerSettings) throws {
         let current = try system.read()
         var firstError: Error?
         // A failure on one preference shouldn't prevent restoration of the rest.
@@ -116,7 +116,7 @@ package actor SleepController {
         catch { throw firstError ?? error }
     }
 
-    private func verify(_ target: Settings) throws {
+    private func verify(_ target: PowerSettings) throws {
         var failure: Error = SleepError("系统读回的设置与目标不一致。")
         for attempt in 0..<4 {
             if attempt > 0 && verifyDelay > 0 { Thread.sleep(forTimeInterval: verifyDelay) }

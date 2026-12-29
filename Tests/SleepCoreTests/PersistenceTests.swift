@@ -8,7 +8,7 @@ struct PersistenceTests {
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = FileRestoreStore(directory: directory)
         #expect(try store.load() == nil)
-        let settings = Settings(sleepDisabled: false, screenSaverSeconds: nil, batteryMinutes: nil, adapterMinutes: 37)
+        let settings = PowerSettings(sleepDisabled: false, screenSaverSeconds: nil, batteryMinutes: nil, adapterMinutes: 37)
         let point = RestorePoint(settings)
         try store.save(point)
         let relaunched = FileRestoreStore(directory: directory)
@@ -27,7 +27,7 @@ struct PersistenceTests {
         let store = FileRestoreStore(directory: directory)
         let file = directory.appendingPathComponent("restore.json")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let valid = Settings(sleepDisabled: false, screenSaverSeconds: 300, batteryMinutes: 0, adapterMinutes: 3)
+        let valid = PowerSettings(sleepDisabled: false, screenSaverSeconds: 300, batteryMinutes: 0, adapterMinutes: 3)
         for broken in [
             "{",
             #"{"version":1,"savedAt":1,"settings":{"sleepDisabled":false,"adapterMinutes":3}}"#,

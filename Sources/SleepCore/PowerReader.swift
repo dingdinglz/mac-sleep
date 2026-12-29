@@ -140,9 +140,9 @@ final class MacSystem: SystemAccess {
     func authorize() throws { try admin.connect() }
     func close() { admin.close() }
 
-    func read() throws -> Settings {
+    func read() throws -> PowerSettings {
         let power = try PowerReader.read()
-        return try Settings(sleepDisabled: power.sleepDisabled, screenSaverSeconds: saver.read(),
+        return try PowerSettings(sleepDisabled: power.sleepDisabled, screenSaverSeconds: saver.read(),
                             batteryMinutes: power.battery, adapterMinutes: power.adapter)
     }
 
