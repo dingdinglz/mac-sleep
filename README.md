@@ -1,77 +1,121 @@
-# 长明 · MacSleep
-
-**简体中文** · [English](README.en.md)
-
-在 Mac 菜单栏切换普通与常亮模式。开启前，长明记下屏幕保护程序和两种供电方式的关屏时间。关闭时，三项时间各自恢复。支持 macOS 14 及以上，适用于 Apple Silicon 和 Intel。
+<div align="center">
+  <img src="Docs/icon.png" width="128" height="128" alt="MacSleep app icon">
+  <h1>MacSleep</h1>
+  <p>Keep your Mac and display awake from the menu bar, then get your original timers back.</p>
+  <p>
+    <img src="https://img.shields.io/badge/macOS-14%2B-blue?style=flat-square" alt="macOS 14 or later">
+    <img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green?style=flat-square" alt="MIT license"></a>
+  </p>
+  <p><b>English</b> | <a href="README.zh-Hans.md">简体中文</a></p>
+</div>
 
 <p align="center">
-  <img width="345" src="Docs/normal.png" alt="普通模式，屏保、使用电池和接通电源分别为 10、5 和 15 分钟">
-  <img width="345" src="Docs/awake.png" alt="常亮模式，三项均为永不，可查看普通模式备份">
+  <img width="345" src="Docs/en/normal.png" alt="Normal Mode with a 10-minute screen saver delay and display timers of 5 minutes on battery and 15 minutes when plugged in">
+  <img width="345" src="Docs/en/awake.png" alt="Stay Awake with all three timers set to Never and a Show Backup button">
 </p>
 
-## 使用
+MacSleep (长明) is a native menu bar app that turns off system sleep, the screen saver and display sleep in one click. It backs up your timers first, so switching back restores each one to its previous value.
 
-1. 双击 **长明.app**。在系统弹窗内授权一次，本次运行中可以反复切换。取消后仍能查看当前设置，稍后可点「授权本次运行」。
-2. 点月亮图标打开面板，选「开启常亮模式」。图标变为太阳后，可点「查看备份」核对原来的时间。
-3. 点「恢复普通模式」。长明会重新允许系统睡眠并恢复原来的各项时间。再次双击应用也能打开面板。
-4. 退出前可选「恢复并退出」。选「直接退出」会保留当前系统设置，之后再打开仍可恢复。卸载前请先恢复普通模式。若开启了「登录时打开」，请先在右键菜单关闭它。
+## Features
 
-**切换语言**　长明默认跟随 macOS 的首选语言，支持简体中文和英语。右键点击菜单栏图标，选择「语言 → English」即可切换到英文。切回中文时选择 **Language → 简体中文**。选择会立即生效并保留到下次打开，无需重新授权。选择「跟随系统」可清除应用内的语言偏好。
+- **One-click switching** between Normal Mode and Stay Awake.
+- **Separate timers** for the screen saver, display on battery and display on AC power, each backed up and restored independently.
+- **Verified backups** saved before any setting changes and kept until the restored values have been read back.
+- **One authorization per session**, with no stored password and no privileged helper left behind.
+- **English and Simplified Chinese**, switchable without a restart.
+- **Native and self-contained**, built with SwiftUI and AppKit with no third-party dependencies.
 
-右键菜单还可开启「登录时打开」，默认关闭。按 ⌘R 重新读取设置，按 ⌘Q 退出。长明不占用程序坞。
+## Installation
 
-**使用提醒**　常亮会持续耗电。离开电脑时请手动锁屏，合盖携带前请恢复普通模式。应用不更改锁屏密码要求。电源设置会影响整台 Mac，屏幕保护程序只改当前用户在这台 Mac 上的偏好。
+MacSleep requires macOS 14 or later and builds for both Apple silicon and Intel. There are no prebuilt downloads yet, so you'll need Xcode with Swift 6 to build it:
 
-## 关屏时间看起来没有恢复
+```bash
+git clone https://github.com/dingdinglz/mac-sleep.git
+cd mac-sleep
+./Scripts/build.sh
+open outputs
+```
 
-先点长明右上角的刷新按钮，核对「当前设置」。切换模式前已经打开的「系统设置」可能继续显示旧值。请在「系统设置」里按 ⌘Q 退出，再打开「锁定屏幕」查看电池和接电两项。仅切换设置页可能不会刷新。
+Move `长明.app` to your Applications folder and open it. In English, macOS shows the app as MacSleep.
 
-如果两项时间都正确，显示器仍一直亮着，视频播放或演示应用可能正在暂时阻止关屏。可运行 `pmset -g` 查看 `displaysleep` 行的数值和提示。
+Builds are signed locally and aren't notarized by Apple. Gatekeeper may block a copy that was downloaded from another Mac.
 
-## 已经手动开过常亮
+### Uninstall
 
-<img align="right" width="228" src="Docs/review.png" alt="首次恢复时可分别选择三项时间">
+Restore Normal Mode, turn off **Open at Login** if you enabled it, then quit MacSleep and move the app to the Trash.
 
-如果首次打开时系统已禁用睡眠，长明无法知道你之前的完整设置。点「切换到普通模式…」，确认三项时间后点「应用并切换」。也可以点「取消」保留现状。
+## Usage
 
-- 已有的非零时间会保留。对已设为「永不」的屏保，优先建议系统记录的上次延迟，否则建议 5 分钟。
-- 已设为「永不」的关屏时间默认建议 5 分钟，可单独改成其他值或仍选「永不」。
-- 这些时间只作建议。之后每次从普通切到常亮，都会重新保存实际值。
+1. Open MacSleep and approve the macOS administrator prompt. If you cancel, you can still view your settings and authorize later.
+2. Click the moon in the menu bar and choose **Keep Mac Awake**. The icon changes to a sun.
+3. Click **Restore Normal Mode** to allow sleep again and restore your timers.
+
+Right-click the icon for **Open at Login** and **Language**. In the panel, press ⌘R to refresh and ⌘Q to quit.
+
+If you quit while your Mac is being kept awake, choose **Restore and Quit** to go back to normal, or **Quit Without Restoring** to stay awake. Your backup is kept for the next launch.
+
+> [!WARNING]
+> Stay Awake disables system sleep for the whole Mac and uses more power. Restore Normal Mode before closing the lid or putting your Mac in a bag, and lock your Mac when you step away.
+
+## How it works
+
+| Setting | Stay Awake | Restore Normal Mode |
+| --- | --- | --- |
+| System sleep | `pmset disablesleep 1` | `pmset disablesleep 0` |
+| Screen saver | Set `idleTime` in `com.apple.screensaver` to 0 for the current user on this Mac | Restore the previous delay, or remove the key if it wasn't set |
+| Display on battery | `pmset -b displaysleep 0` | Restore the previous delay. Skipped on Macs without a battery |
+| Display on AC power | `pmset -c displaysleep 0` | Restore the previous delay |
+
+**Backup.** Your settings are saved to `~/Library/Application Support/MacSleep/restore.json` and checked before anything changes. If turning on Stay Awake fails partway, MacSleep tries to undo the changes. If a restore is incomplete, the backup stays in place. Reopen MacSleep and choose **Restore Normal Mode from Backup**.
+
+**Administrator access.** Changing power settings requires administrator rights. macOS shows the prompt, which may mention `osascript`, and MacSleep never sees your password. The authorized process accepts only the sleep switch and display timers above, and exits when you quit. MacSleep doesn't edit `sudoers` or install a background service.
+
+The [verification notes](Docs/verification.en.md) cover the design, test results and known gaps in more detail.
+
+## FAQ
+
+### How is this different from `caffeinate`?
+
+`caffeinate` asks macOS to stay awake while a process is running. MacSleep changes the power settings themselves, so they stay in effect until you restore them, even after you quit without restoring.
+
+### Why does System Settings still show the old timers?
+
+System Settings can keep showing old values if it was open when you switched modes. Quit it with ⌘Q, reopen it and check **Lock Screen**. The refresh button in MacSleep always reads the current values.
+
+### Why does my display stay on in Normal Mode?
+
+A video player or presentation app may be preventing display sleep. Run `pmset -g` and look for a note on the `displaysleep` line.
+
+### What if sleep was already disabled before I installed MacSleep?
+
+<img align="right" width="228" src="Docs/en/review.png" alt="Reviewing the three timers before returning to Normal Mode for the first time">
+
+MacSleep has no record of your earlier settings, so it asks you to review them once. Click **Switch to Normal Mode…**, adjust each timer and choose **Apply and Switch**.
+
+Timers that aren't set to Never keep their values. For the others, MacSleep suggests 5 minutes, or the last screen saver delay macOS recorded if there is one. After this, MacSleep backs up your actual settings each time you turn on Stay Awake.
 
 <br clear="right">
 
-## 从源码构建
-
-在 macOS 上安装带 Swift 6 的 Xcode，进入仓库目录执行以下命令。无需第三方依赖。
+## Development
 
 ```bash
-swift test
-./Scripts/build.sh
-./Scripts/verify.sh
-open "outputs/长明.app"
+swift test                    # Run the unit tests
+swift run MacSleep --demo     # Try the app without changing any settings
+./Scripts/build.sh            # Build the universal app and ZIP in outputs/
+./Scripts/verify.sh           # Check the packaged build
 ```
 
-构建产物为 `outputs/长明.app`、`outputs/MacSleep-1.1.0-macOS.zip` 和对应的 SHA-256 校验文件。可以将应用移到「应用程序」后再开启登录项。本地构建采用 ad-hoc 签名，未做 Developer ID 签名和 Apple 公证。从其他机器下载的构建可能触发 Gatekeeper，建议在自己的 Mac 上从源码构建。
+To print the current settings without administrator access, run `"outputs/长明.app/Contents/MacOS/MacSleep" --diagnose`.
 
-仅查看当前值，且不申请管理员权限，可运行以下命令。
+## Contributing
+
+Bug reports and pull requests are welcome. When [opening an issue](https://github.com/dingdinglz/mac-sleep/issues), please include your macOS version, Mac model and the `--diagnose` output. Before sending a pull request, run `swift test` and:
 
 ```bash
-"outputs/长明.app/Contents/MacOS/MacSleep" --diagnose
+xcrun swift-format lint -r --strict Sources Tests Scripts Package.swift
 ```
 
-## 切换与恢复
+## License
 
-| 项目 | 开启常亮 | 恢复普通 |
-| --- | --- | --- |
-| 系统睡眠 | `pmset disablesleep 1` | `pmset disablesleep 0` |
-| 屏幕保护程序 | 当前用户、当前主机的 `com.apple.screensaver` 的 `idleTime` 设为 0 | 恢复原秒数。若原来没有这个键，删除新增的键 |
-| 电池供电时关屏 | `pmset -b displaysleep 0` | 恢复原分钟数。没有电池配置的 Mac 跳过此项 |
-| 接通电源时关屏 | `pmset -c displaysleep 0` | 恢复原分钟数 |
-
-长明只写入有变化的项。电源命令由启动时获授权的进程执行。计时设置参考 Apple 的 [pmset 手册](https://github.com/apple-oss-distributions/PowerManagement/blob/main/pmset/pmset.1) 和 [偏好同步接口](https://developer.apple.com/documentation/corefoundation/cfpreferencessynchronize(_:_:_:))。
-
-**本地备份**保存在 `~/Library/Application Support/MacSleep/restore.json`。首次写入前会将备份刷入磁盘，恢复后读回确认一致，才会清除备份。开启时若某一步失败会尝试回滚。回滚或恢复不完整时，请保留备份，重新打开长明并点「从备份恢复普通模式」。若有其他程序同时更改这些设置，恢复时以保存的备份为准。
-
-**授权范围**仅包含上述电源开关和关屏时间。系统弹窗可能显示 `osascript`，请核对「长明需要本次运行的电源管理权限」提示。应用不读取或保存密码，不修改 `sudoers`，不安装常驻特权服务。授权通道断开或退出应用后，下一次操作需要重新授权。
-
-更多实现说明、调试入口和实际测试结果见 [验证记录](Docs/verification.md)。
+MacSleep is available under the [MIT License](LICENSE).
