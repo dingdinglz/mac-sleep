@@ -39,7 +39,7 @@
 "noteReview" = "No backup yet. Review these timers before switching to Normal Mode.";
 "noteUnmanaged" = "Sleep was disabled outside MacSleep. Review the timers before switching back for the first time.";
 "noteInterrupted" = "Settings have changed. Restore Normal Mode from your backup.";
-"noteAwake" = "Lock your Mac when you step away. Switch back to Normal Mode before closing the lid.";
+"noteAwake" = "Lock your Mac when you step away. Switch back to Normal Mode before putting it in a bag.";
 "noteStale" = "If System Settings still shows the old values, quit and reopen it.";
 
 /* Timers and backup */
