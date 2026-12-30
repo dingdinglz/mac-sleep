@@ -11,8 +11,7 @@
 </div>
 
 <p align="center">
-  <img width="345" src="Docs/en/normal.png" alt="Normal Mode with a 10-minute screen saver delay and display timers of 5 minutes on battery and 15 minutes when plugged in">
-  <img width="345" src="Docs/en/awake.png" alt="Stay Awake with all three timers set to Never and a Show Backup button">
+  <img width="840" src="Docs/en/hero.png" alt="MacSleep panels side by side. Normal Mode shows a 10-minute screen saver delay and display timers of 5 minutes on battery and 15 minutes when plugged in. Stay Awake shows all three set to Never.">
 </p>
 
 MacSleep (长明) is a native menu bar app that turns off system sleep, the screen saver and display sleep in one click. Your Mac keeps working with the lid closed, so coding agents and other long jobs can carry on. MacSleep backs up your timers first, so switching back restores each one to its previous value.
