@@ -22,13 +22,13 @@ struct MacSleepApp {
         let model: PanelModel
         #if DEBUG
         if args.contains("--render") {
-            do { try Artwork.render() } catch { fatalError("无法导出预览：\(error)") }
+            do { try Artwork.render() } catch { fatalError("Couldn’t export previews: \(error)") }
             return
         }
         let demo =
             args.contains("--demo") || args.contains("--check-ui")
             || Bundle.main.bundleIdentifier == "io.github.dingdinglz.MacSleep.InterfaceCheck"
-        model = demo ? PanelModel(controller: .demonstration(), demo: true) : PanelModel()
+        model = demo ? PanelModel(controller: .demonstration(), demo: true, defaults: nil) : PanelModel()
         #else
         model = PanelModel()
         #endif
@@ -139,7 +139,7 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
                     contentRect: NSRect(x: 0, y: 0, width: 360, height: 430),
                     styleMask: [.titled, .closable, .utilityWindow],
                     backing: .buffered, defer: true)
-                window.title = "长明"
+                window.title = model.language[.appName]
                 window.contentViewController = NSHostingController(rootView: SleepPanel(model: model))
                 window.isReleasedWhenClosed = false
                 window.hidesOnDeactivate = true
@@ -164,19 +164,20 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
 
     private func update() {
         let live = model.status?.live
-        let description: String
+        let language = model.language
+        let description: AppLanguage.Key
         let icon: MenuBarIcon
         if model.status?.mode == .interrupted || model.error != nil && live == nil {
-            description = "请检查设置"
+            description = .checkSettings
             icon = .warning
         } else if let live, live.sleepDisabled {
-            description = live.isFullyAwake ? "常亮模式" : "部分常亮"
+            description = live.isFullyAwake ? .modeAwake : .modePartial
             icon = live.isFullyAwake ? .awake : .partial
         } else {
-            description = live == nil ? "读取中" : "普通模式"
+            description = live == nil ? .modeReading : .modeNormal
             icon = .normal
         }
-        let label = model.demo ? "长明演示 · \(description)" : "长明 · \(description)"
+        let label = language.format(model.demo ? .demoStatusLabel : .statusLabel, language[description])
         if lastIcon != icon, let image = icon.image(label: label) {
             item.button?.image = image
             lastIcon = icon
@@ -184,6 +185,8 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         if item.button?.toolTip != label {
             item.button?.toolTip = label
             item.button?.setAccessibilityLabel(label)
+            item.button?.image?.accessibilityDescription = label
+            fallback?.title = language[.appName]
         }
 
         let reopen = waitingForAuthorization && !model.isBusy
@@ -202,17 +205,38 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
 
     private func secondaryMenu(at sender: NSStatusBarButton) {
         hide()
+        makeMenu().popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+    }
+
+    private func makeMenu() -> NSMenu {
+        let language = model.language
         let menu = NSMenu()
-        let open = menu.addItem(withTitle: "打开长明", action: #selector(showAndRefresh), keyEquivalent: "")
+        let open = menu.addItem(withTitle: language[.menuOpen], action: #selector(showAndRefresh), keyEquivalent: "")
         open.target = self
         if !model.demo && Bundle.main.bundleURL.pathExtension == "app" {
-            let login = menu.addItem(withTitle: "登录时打开", action: #selector(toggleLogin), keyEquivalent: "")
+            let login = menu.addItem(withTitle: language[.menuLogin], action: #selector(toggleLogin), keyEquivalent: "")
             login.target = self
             login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         }
+        let languages = NSMenu(title: language[.menuLanguage])
+        for choice in [nil] + AppLanguage.allCases.map(Optional.some) {
+            let title = choice?[.languageName] ?? language[.languageSystem]
+            let option = languages.addItem(withTitle: title, action: #selector(changeLanguage(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = choice
+            option.state = model.languageOverride == choice ? .on : .off
+        }
+        let languageItem = menu.addItem(withTitle: languages.title, action: nil, keyEquivalent: "")
+        languageItem.image = NSImage(systemSymbolName: "globe", accessibilityDescription: nil)
+        languageItem.submenu = languages
         menu.addItem(.separator())
-        menu.addItem(withTitle: "退出长明", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: sender.bounds.minY), in: sender)
+        menu.addItem(withTitle: language[.menuQuit], action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        return menu
+    }
+
+    @objc private func changeLanguage(_ sender: NSMenuItem) {
+        model.selectLanguage(sender.representedObject as? AppLanguage)
+        present()
     }
 
     @objc private func toggleLogin() {
@@ -226,9 +250,11 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
                 if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
             }
         } catch {
+            let language = model.language
             let alert = NSAlert()
-            alert.messageText = "无法更改登录项"
-            alert.informativeText = "请将长明放入「应用程序」文件夹，再检查系统设置中的登录项。\n" + error.localizedDescription
+            alert.messageText = language[.loginError]
+            alert.informativeText = language[.loginHelp] + "\n" + error.localizedDescription
+            alert.addButton(withTitle: language[.ok])
             alert.runModal()
         }
     }
@@ -237,17 +263,18 @@ final class MenuBarDelegate: NSObject, NSApplicationDelegate {
         if model.isBusy { return .terminateCancel }
         guard !quitApproved, let status = model.status, status.restore != nil else { return .terminateNow }
         hide()
+        let language = model.language
         let alert = NSAlert()
         if status.authorized {
-            alert.messageText = "退出前恢复普通模式？"
-            alert.informativeText = "直接退出会保留当前系统设置。重新打开长明后，仍可使用已保存的备份。"
-            alert.addButton(withTitle: "恢复并退出")
+            alert.messageText = language[.quitRestoreTitle]
+            alert.informativeText = language[.quitRestoreDetail]
+            alert.addButton(withTitle: language[.quitRestore])
         } else {
-            alert.messageText = "保留当前设置并退出？"
-            alert.informativeText = "备份将保留。若要先恢复普通模式，请取消退出并在面板内授权。"
+            alert.messageText = language[.quitKeepTitle]
+            alert.informativeText = language[.quitKeepDetail]
         }
-        alert.addButton(withTitle: "直接退出")
-        alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+        alert.addButton(withTitle: language[.quitKeep])
+        alert.addButton(withTitle: language[.cancel]).keyEquivalent = "\u{1b}"
         NSApp.activate()
         let result = alert.runModal()
         if status.authorized && result == .alertFirstButtonReturn {
@@ -275,6 +302,11 @@ extension MenuBarDelegate {
             }
         }
         check(model.demo)
+        if let expected = UserDefaults.standard.string(forKey: "CheckLanguage") {
+            check(model.language.rawValue == expected)
+            check(
+                Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String == model.language[.appName])
+        }
         func settled() async {
             for _ in 0..<100 where model.isBusy {
                 try? await Task.sleep(for: .milliseconds(20))
@@ -312,6 +344,9 @@ extension MenuBarDelegate {
             check(image.isTemplate && image.alignmentRect == NSRect(origin: .zero, size: image.size))
             check(button.bounds.contains(cellRect) && cellRect.size == image.size)
             check(lastIcon == (model.status?.live.sleepDisabled == true ? .awake : .normal))
+            let mode = model.language[lastIcon == .awake ? .modeAwake : .modeNormal]
+            let label = model.language.format(.demoStatusLabel, mode)
+            check(button.toolTip == label && image.accessibilityDescription == label)
         }
         check(successfulPresentations > 0)
         await settled()
@@ -353,6 +388,26 @@ extension MenuBarDelegate {
         check(model.draft?.screenSaverSeconds == 300)
         model.setTime(7, for: .battery)
         model.setTime(15, for: .adapter)
+        let draft = model.draft
+        for choice in [AppLanguage.english, .simplifiedChinese, nil] {
+            hide()
+            let title = choice?[.languageName] ?? model.language[.languageSystem]
+            guard let languages = makeMenu().item(withTitle: model.language[.menuLanguage])?.submenu,
+                let option = languages.item(withTitle: title)
+            else {
+                print("FAIL missing language option", title)
+                exit(1)
+            }
+            languages.performActionForItem(at: languages.index(of: option))
+            await settled()
+            check(model.languageOverride == choice && model.draft == draft)
+            let menu = makeMenu()
+            check(menu.item(withTitle: model.language[.menuOpen]) != nil)
+            let options = menu.item(withTitle: model.language[.menuLanguage])?.submenu?.items
+            let selected = options?.filter { $0.state == .on }
+            check(selected?.count == 1 && selected?.first?.representedObject as? AppLanguage == choice)
+            checkLayout("language " + model.language.rawValue)
+        }
         model.confirmReview()
         await settled()
         checkLayout("normal")

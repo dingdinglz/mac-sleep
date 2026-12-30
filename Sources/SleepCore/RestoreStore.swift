@@ -32,11 +32,11 @@ struct FileRestoreStore: RestoreStore {
         // the app. A crash releases the descriptor without stale lock files.
         try ensureDirectory()
         let fd = open(directory.path, O_DIRECTORY | O_RDONLY | O_CLOEXEC | O_NOFOLLOW)
-        guard fd >= 0 else { throw SleepError("无法打开备份目录，请检查访问权限。") }
+        guard fd >= 0 else { throw SleepError(.backupOpenFailed) }
         defer { Darwin.close(fd) }
         guard flock(fd, LOCK_EX | LOCK_NB) == 0 else {
-            guard errno == EWOULDBLOCK else { throw SleepError("无法锁定备份目录，请检查访问权限。") }
-            throw SleepError("另一个长明进程正在切换模式，请稍后重试。")
+            guard errno == EWOULDBLOCK else { throw SleepError(.backupLockFailed) }
+            throw SleepError(.anotherInstance)
         }
         // Do not wait for the last descriptor reference to disappear. A
         // concurrently spawning process can briefly keep a copy until exec.
@@ -49,13 +49,13 @@ struct FileRestoreStore: RestoreStore {
             let data = try Data(contentsOf: file)
             let point = try JSONDecoder().decode(RestorePoint.self, from: data)
             guard point.version == 1, !point.settings.sleepDisabled else {
-                throw SleepError("备份版本或内容无效。")
+                throw SleepError(.backupInvalid)
             }
             return point
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return nil
         } catch {
-            throw SleepError("无法读取 restore.json，已保留原文件。请检查备份后重试。")
+            throw SleepError(.backupReadFailed)
         }
     }
 
@@ -80,7 +80,7 @@ struct FileRestoreStore: RestoreStore {
                 throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
             }
         } catch {
-            throw SleepError("无法安全保存原设置，未修改系统。请检查磁盘空间和现有备份。")
+            throw SleepError(.backupSaveFailed)
         }
     }
 
@@ -88,7 +88,7 @@ struct FileRestoreStore: RestoreStore {
         do {
             try FileManager.default.removeItem(at: file)
         } catch {
-            throw SleepError("设置已恢复，但备份未能清除。请检查文件权限后重试。")
+            throw SleepError(.backupClearFailed)
         }
     }
 }

@@ -43,7 +43,7 @@ struct LiveCheck {
         var success = false
         do {
             guard try FileRestoreStore().load() == nil, try mac.read() == initial else {
-                throw SleepError("前置状态不符，测试未启动。")
+                throw SleepError("Initial settings or backup state did not match. The test did not start.")
             }
             try FileManager.default.createDirectory(
                 at: directory, withIntermediateDirectories: true,
@@ -54,23 +54,29 @@ struct LiveCheck {
             report("Before saved at \(directory.path)/before.json")
             report("Waiting for the single macOS authorization…")
             let status = try await controller.authorize()
-            guard status.authorized, status.live == initial else { throw SleepError("授权后状态变化。") }
+            guard status.authorized, status.live == initial else {
+                throw SleepError("The expected state changed during authorization.")
+            }
             report("Authorized. Applying test timers.")
             let first = try await controller.restore(manual: normal, expected: initial)
-            guard first.live == normal, try mac.read() == normal else { throw SleepError("首次切换失败。") }
+            guard first.live == normal, try mac.read() == normal else {
+                throw SleepError("The first switch to Normal Mode failed.")
+            }
             report("PASS  normal: sleep allowed / saver 300s / battery 7m / adapter 15m")
             let awake = try await controller.enable()
             guard awake.restore?.settings == normal, try store.load()?.settings == normal,
                 try mac.read() == initial
-            else { throw SleepError("常亮或备份未匹配。") }
+            else { throw SleepError("Stay Awake settings or backup did not match.") }
             report("PASS  awake: sleep disabled / all three timers 0 / backup matches")
             let restored = try await controller.restore()
             guard restored.live == normal, try mac.read() == normal, try store.load() == nil else {
-                throw SleepError("普通模式未完整恢复。")
+                throw SleepError("Normal Mode was not fully restored.")
             }
             report("PASS  restored: sleep allowed / saver 300s / battery 7m / adapter 15m")
             _ = try await controller.enable()
-            guard try mac.read() == initial, mac.authorizations == 1 else { throw SleepError("最终状态不符。") }
+            guard try mac.read() == initial, mac.authorizations == 1 else {
+                throw SleepError("Final settings or authorization count did not match.")
+            }
             success = true
         } catch {
             report("Test failed: \(error.localizedDescription)")
@@ -83,7 +89,7 @@ struct LiveCheck {
                         do { try mac.apply(change) } catch { report("Cleanup error: \(error.localizedDescription)") }
                     }
                 }
-                guard try mac.read() == initial else { throw SleepError("请检查原值备份。") }
+                guard try mac.read() == initial else { throw SleepError("Check the original values in before.json.") }
                 report("PASS  verified original four values, sessions: \(mac.authorizations), writes: \(mac.writes)")
                 try FileManager.default.removeItem(at: directory)
             } catch {

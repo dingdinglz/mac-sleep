@@ -55,9 +55,9 @@ package actor SleepController {
         let before = try inspect()
         if before.mode == .awake || (before.mode == .unmanaged && before.live.isFullyAwake) { return before }
         guard before.restore == nil else {
-            throw SleepError("上一次切换尚未恢复。请先恢复普通模式。")
+            throw SleepError(.restoreFirst)
         }
-        guard before.authorized else { throw SleepError("请先授权本次运行。") }
+        guard before.authorized else { throw SleepError(.authorizeFirst) }
         let target = before.live.awake
         let changes = try before.live.changes(to: target)
         let point = RestorePoint(before.live)
@@ -65,17 +65,16 @@ package actor SleepController {
         do {
             for change in changes { try system.apply(change) }
             try verify(target)
-        } catch {
-            let reason = error.localizedDescription
+        } catch let reason {
             // If a write reported failure after taking effect, undo it too.
             // Keep the backup if any part of the rollback is unverified.
             do {
                 try restoreAndVerify(before.live)
                 try store.clear()
             } catch {
-                throw SleepError("开启失败，已保留备份。请恢复普通模式。\n\(reason)")
+                throw SleepError(.enableFailed, cause: reason)
             }
-            throw SleepError("开启失败，已回到切换前的设置。\n\(reason)")
+            throw SleepError(.enableRolledBack, cause: reason)
         }
         return status(target, restore: point)
     }
@@ -89,16 +88,16 @@ package actor SleepController {
     private func restoreLocked(manual: PowerSettings?, expected: PowerSettings?) throws -> Status {
         let before = try inspect()
         if let expected, before.live != expected {
-            throw SleepError("系统设置已变化，请刷新后重新确认。")
+            throw SleepError(.settingsChanged)
         }
         if before.mode == .normal { return before }
-        guard before.authorized else { throw SleepError("请先授权本次运行。") }
+        guard before.authorized else { throw SleepError(.authorizeFirst) }
         let target: PowerSettings
         if let saved = before.restore {
             target = saved.settings
         } else {
             guard let manual, !manual.sleepDisabled, let expected, expected == before.live else {
-                throw SleepError("未找到原设置，请先确认普通模式的时间。")
+                throw SleepError(.missingSettings)
             }
             _ = try before.live.changes(to: manual)
             target = manual
@@ -107,7 +106,7 @@ package actor SleepController {
         do {
             try restoreAndVerify(target)
         } catch {
-            throw SleepError("恢复未完成，备份已保留。\n\(error.localizedDescription)")
+            throw SleepError(.restoreIncomplete, cause: error)
         }
         try store.clear()
         return status(target, restore: nil)
@@ -116,7 +115,7 @@ package actor SleepController {
     private func persist(_ point: RestorePoint) throws {
         try store.save(point)
         guard try store.load() == point else {
-            throw SleepError("无法验证刚保存的备份，未修改系统设置。")
+            throw SleepError(.backupUnverified)
         }
     }
 
@@ -131,7 +130,7 @@ package actor SleepController {
     }
 
     private func verify(_ target: PowerSettings) throws {
-        var failure: Error = SleepError("系统读回的设置与目标不一致。")
+        var failure: Error = SleepError(.settingsMismatch)
         for attempt in 0..<4 {
             if attempt > 0 && verifyDelay > 0 { Thread.sleep(forTimeInterval: verifyDelay) }
             do {

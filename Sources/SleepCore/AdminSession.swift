@@ -13,7 +13,7 @@ enum PowerCommand: Equatable {
         case .disableSleep(let disabled): return disabled ? "sleep 1" : "sleep 0"
         case .battery(let value), .adapter(let value):
             guard (0...999_999_999).contains(value) else {
-                throw SleepError("关屏时间超出允许范围。")
+                throw SleepError(.timerOutOfRange)
             }
             if case .battery = self { return "battery \(value)" }
             return "adapter \(value)"
@@ -26,7 +26,7 @@ enum PowerCommand: Equatable {
 final class AdminSession {
     static let authorizationScript = """
         on run argv
-            do shell script (item 1 of argv) with administrator privileges with prompt "长明需要本次运行的电源管理权限，用于切换系统睡眠和显示器关闭时间。"
+            do shell script (item 1 of argv) with administrator privileges with prompt (item 2 of argv)
         end run
         """
 
@@ -75,7 +75,10 @@ final class AdminSession {
         defer { listener.close() }
         let task = Process()
         task.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        task.arguments = ["-e", Self.authorizationScript, Self.command(endpoint: listener.path)]
+        task.arguments = [
+            "-e", Self.authorizationScript, Self.command(endpoint: listener.path),
+            AppLanguage.current[.authorizationPrompt],
+        ]
         task.standardInput = FileHandle.nullDevice
         task.standardOutput = FileHandle.nullDevice
         task.standardError = FileHandle.nullDevice
@@ -103,7 +106,7 @@ final class AdminSession {
             throw error
         }
         guard reply == "OK" else {
-            throw SleepError("系统拒绝了电源设置。请检查设备管理限制。")
+            throw SleepError(.powerRejected)
         }
     }
 

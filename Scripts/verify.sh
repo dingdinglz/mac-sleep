@@ -14,10 +14,19 @@ for app in "outputs/长明.app" "$stage/长明.app"; do
     /usr/bin/plutil -lint "$contents/Info.plist"
     [[ "$(/usr/libexec/PlistBuddy -c 'Print LSUIElement' "$contents/Info.plist")" == true ]]
     [[ -x "$contents/MacOS/MacSleep" && -s "$contents/Resources/AppIcon.icns" ]]
+    if LC_ALL=C /usr/bin/grep -aFq "$PWD/" "$contents/MacOS/MacSleep"; then
+        echo "Local build path in $app" >&2
+        exit 1
+    fi
     xcrun lipo "$contents/MacOS/MacSleep" -verify_arch arm64 x86_64
     /usr/bin/codesign --verify --all-architectures --deep --strict --verbose=2 "$app"
     cmp "$contents/Info.plist" Resources/Info.plist
     cmp "$contents/Resources/AppIcon.icns" Resources/AppIcon.icns
+    for strings in Sources/SleepCore/Resources/{en,zh-Hans}.lproj/{Localizable,InfoPlist}.strings; do
+        packaged="$contents/Resources/${strings#Sources/SleepCore/Resources/}"
+        /usr/bin/plutil -lint "$packaged"
+        cmp "$packaged" "$strings"
+    done
 done
 cmp "outputs/长明.app/Contents/MacOS/MacSleep" "$stage/长明.app/Contents/MacOS/MacSleep"
 "$stage/长明.app/Contents/MacOS/MacSleep" --diagnose

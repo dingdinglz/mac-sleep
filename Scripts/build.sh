@@ -13,10 +13,12 @@ archive="MacSleep-$version-macOS.zip"
 mkdir -p "$contents/MacOS" "$contents/Resources"
 cp Resources/Info.plist "$contents/"
 cp Resources/AppIcon.icns "$contents/Resources/"
+cp -R Sources/SleepCore/Resources/*.lproj "$contents/Resources/"
 /usr/bin/plutil -lint "$contents/Info.plist"
 
 for arch in arm64 x86_64; do
-    xcrun swift build --product MacSleep -c release --arch "$arch"
+    # Use the main bundle for translations and omit local paths from the debug map.
+    xcrun swift build --product MacSleep -c release --arch "$arch" -Xswiftc -DMACSLEEP_APP -Xswiftc -gnone
     bin="$(xcrun swift build --show-bin-path -c release --arch "$arch")/MacSleep"
     cp "$bin" "$stage/MacSleep-$arch"
 done

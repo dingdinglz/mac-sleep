@@ -1,6 +1,14 @@
 # 验证记录
 
+**简体中文** · [English](verification.en.md)
+
 2026 年 12 月 29 日，在 Apple Silicon Mac、macOS 26.6.1、Swift 6.3.3 上验证。
+
+## 1.1.0 中英文界面
+
+- 分别以英语和简体中文启动独立的菜单栏调试应用。检查应用显示名，在首次恢复页通过菜单切换两种语言并切回跟随系统。确认菜单勾选、图标辅助功能描述和提示同步变化，已选的 7 分钟和 15 分钟保持不变。在内置屏和外接屏上分别检查普通、常亮、备份和恢复时的面板位置。
+- 两套语言资源各有 103 条文案。测试覆盖语言匹配、无匹配时回退到英语、偏好保存和清除、时间单位与单复数、包含具体原因的错误提示。提示文本作为独立参数传给 AppleScript，已验证脚本能编译。本次没有触发真实管理员弹窗或写入电源设置。
+- 正式应用和解压后的应用均已核对两套 `Localizable.strings` 和 `InfoPlist.strings`。在两种语言下，arm64 和 x86_64（Rosetta）的 `--diagnose` 输出一致。
 
 ## 真机电源设置
 
@@ -37,10 +45,10 @@
 
 | 检查 | 验证内容 |
 | --- | --- |
-| `swift test`、`swift test -c release` | 两种配置下各 33 项测试。覆盖图标边缘、菜单栏定位、命令解析、备份文件完整性、重复点击、写入失败、回退和重新打开后的恢复 |
+| `swift test`、`swift test -c release` | 两种配置下各 38 项测试。覆盖中英文切换、图标边缘、菜单栏定位、命令解析、备份文件完整性、重复点击、写入失败、回退和重新打开后的恢复 |
 | `Scripts/check-ui.sh` | 在真实 macOS 桌面上打开独立调试应用，使用内存设置。验证菜单栏按钮收放、LaunchServices 再次打开同一进程、首次选值、查看备份、切换、恢复并退出的逻辑、图标绘制范围和面板尺寸 |
-| `swift run MacSleep --render` | 从实际界面组件生成明暗两套预览，共 14 张，保存在 `outputs/Previews`。首次恢复页使用 AppKit 渲染原生菜单 |
-| `Scripts/verify.sh` | 检查 ZIP 校验和、应用元数据、通用架构、代码签名、解压前后的程序和图标，并对解压后的程序运行只读诊断 |
+| `swift run MacSleep --render` | 从实际界面组件生成两种语言的明暗预览，各 14 张。中文保存在 `outputs/Previews`，英文保存在 `outputs/Previews/en`。首次恢复页使用 AppKit 渲染原生菜单 |
+| `Scripts/verify.sh` | 检查 ZIP 校验和、应用元数据、通用架构、代码签名、解压前后的程序、图标和语言资源，并对解压后的程序运行只读诊断 |
 | `xcrun swift-format lint -r --strict Sources Tests Scripts Package.swift` | Swift 源文件格式检查 |
 
 通用包已分别运行 arm64 原生和 x86_64 Rosetta 只读诊断，两份输出一致。未在实体 Intel Mac 上测试。应用采用本地签名，未做 Apple 公证。

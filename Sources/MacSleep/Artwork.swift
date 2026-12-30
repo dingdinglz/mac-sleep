@@ -9,6 +9,13 @@ import SwiftUI
 enum Artwork {
     static func render() throws {
         let folder = URL(fileURLWithPath: "outputs/Previews", isDirectory: true)
+        for language in AppLanguage.allCases {
+            let destination = language == .simplifiedChinese ? folder : folder.appendingPathComponent(language.rawValue)
+            try render(in: language, to: destination)
+        }
+    }
+
+    private static func render(in language: AppLanguage, to folder: URL) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let normal = PowerSettings(sleepDisabled: false, screenSaverSeconds: 600, batteryMinutes: 5, adapterMinutes: 15)
         let saved = RestorePoint(normal)
@@ -22,7 +29,8 @@ enum Artwork {
             ("Normal", home), ("Awake", awake), ("External", external),
             ("Review", external), ("Recovery", recovery), ("Locked", denied), ("Backup", awake),
         ] {
-            let model = PanelModel(controller: .demonstration(), initial: status)
+            let model = PanelModel(controller: .demonstration(), initial: status, defaults: nil)
+            model.selectLanguage(language)
             if name == "Review" { model.mainAction() }
             if name == "Backup" { model.toggleSavedValues() }
             for mode in [ColorScheme.light, .dark] {
@@ -52,7 +60,7 @@ enum Artwork {
         window.contentView = view
         view.layoutSubtreeIfNeeded()
         guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
-            throw SleepError("无法创建视图画布。")
+            throw SleepError("Couldn’t create a bitmap for the panel.")
         }
         view.cacheDisplay(in: view.bounds, to: bitmap)
         try bitmap.representation(using: .png, properties: [:])?.write(to: url, options: .atomic)
@@ -64,7 +72,7 @@ enum Artwork {
         guard let image = renderer.cgImage,
             let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
         else {
-            throw SleepError("无法渲染 \(url.lastPathComponent)")
+            throw SleepError("Couldn’t render \(url.lastPathComponent)")
         }
         try data.write(to: url, options: .atomic)
     }

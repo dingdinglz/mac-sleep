@@ -3,18 +3,26 @@ import SwiftUI
 
 @MainActor
 final class PanelModel: ObservableObject {
-    enum Work: String {
-        case refresh = "读取设置"
-        case authorize = "等待管理员授权"
-        case enable = "正在开启常亮"
-        case restore = "正在恢复普通模式"
+    enum Work {
+        case refresh, authorize, enable, restore
+
+        var title: AppLanguage.Key {
+            switch self {
+            case .refresh: .reading
+            case .authorize: .authorizing
+            case .enable: .enabling
+            case .restore: .restoring
+            }
+        }
     }
 
     @Published private(set) var status: Status?
     @Published private(set) var work: Work?
-    @Published private(set) var error: String?
+    @Published private(set) var error: (any Error)?
     @Published private(set) var draft: PowerSettings?
     @Published private(set) var showSavedValues = false
+    @Published private(set) var languageOverride: AppLanguage?
+    private let defaults: UserDefaults?
     private let controller: SleepController
     private var settingsAtSwitch: NSRunningApplication?
     let demo: Bool
@@ -22,16 +30,28 @@ final class PanelModel: ObservableObject {
     var quit: () -> Void = {}
     var finishQuit: () -> Void = {}
 
-    init(controller: SleepController = SleepController(), demo: Bool = false, initial: Status? = nil) {
+    init(
+        controller: SleepController = SleepController(), demo: Bool = false, initial: Status? = nil,
+        defaults: UserDefaults? = .standard
+    ) {
         self.controller = controller
         self.demo = demo
         self.status = initial
+        self.defaults = defaults
+        languageOverride = defaults.flatMap(AppLanguage.override)
     }
 
+    var language: AppLanguage { languageOverride ?? .system }
     var isBusy: Bool { work != nil }
     var isDay: Bool { status?.live.sleepDisabled == true && draft == nil }
     var needsReview: Bool { status?.mode == .unmanaged }
     var settingsMayBeStale: Bool { settingsAtSwitch?.isTerminated == false }
+
+    func selectLanguage(_ language: AppLanguage?) {
+        defaults?.set(language?.rawValue, forKey: AppLanguage.preferenceKey)
+        languageOverride = language
+        changed()
+    }
 
     func start() {
         run(.refresh, onLaunch: true)
@@ -127,7 +147,7 @@ final class PanelModel: ObservableObject {
                 }
                 completed = true
             } catch {
-                self.error = error.localizedDescription
+                self.error = error
                 // A failed write or a lost authorization may have changed the
                 // real state. Do not optimistically flip the menu bar icon.
                 status = try? await controller.inspect()
@@ -145,11 +165,11 @@ final class PanelModel: ObservableObject {
 enum TimerField: CaseIterable {
     case screenSaver, battery, adapter
 
-    var title: String {
+    var title: AppLanguage.Key {
         switch self {
-        case .screenSaver: "启动屏幕保护程序"
-        case .battery: "电池供电时关屏"
-        case .adapter: "接通电源时关屏"
+        case .screenSaver: .screenSaver
+        case .battery: .displayBattery
+        case .adapter: .displayAdapter
         }
     }
 
@@ -177,13 +197,15 @@ enum TimerField: CaseIterable {
         }
     }
 
-    func label(for value: Int?) -> String {
-        guard let value else { return "系统默认" }
-        if value == 0 { return "永不" }
-        if self == .screenSaver && value % 60 != 0 { return "\(value) 秒" }
-        let minutes = self == .screenSaver ? value / 60 : value
-        if minutes % 60 == 0 { return "\(minutes / 60) 小时" }
-        return "\(minutes) 分钟"
+    func label(for value: Int?, in language: AppLanguage) -> String {
+        guard let value else { return language[.systemDefault] }
+        if value == 0 { return language[.never] }
+        let seconds = self == .screenSaver ? value : value * 60
+        // Keep exact, nonstandard values such as 135 seconds or 90 minutes.
+        let unit: Duration.UnitsFormatStyle.Unit =
+            seconds % 3600 == 0 ? .hours : seconds % 60 == 0 ? .minutes : .seconds
+        return Duration.seconds(seconds).formatted(
+            .units(allowed: [unit], width: language == .english ? .wide : .abbreviated).locale(language.locale))
     }
 
     func options(for draft: PowerSettings) -> [Int] {

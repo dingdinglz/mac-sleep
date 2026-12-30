@@ -14,7 +14,7 @@ struct PowerReader {
         general: String, custom: String, preferences: [String: Any],
         hasBattery: Bool
     ) throws -> Profiles {
-        let unreadable = SleepError("无法完整读取电源配置。")
+        let unreadable = SleepError(.powerIncomplete)
         var disabled: Bool?
         for line in general.split(whereSeparator: \.isNewline) {
             let fields = line.split(whereSeparator: \.isWhitespace)
@@ -100,7 +100,7 @@ struct PowerReader {
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         guard process.terminationStatus == 0, let text = String(data: data, encoding: .utf8), !text.isEmpty else {
-            throw SleepError("pmset 无法读取电源设置，请稍后刷新。")
+            throw SleepError(.powerReadFailed)
         }
         return text
     }
@@ -118,25 +118,25 @@ struct ScreenSaver {
 
     func read() throws -> Int? {
         guard CFPreferencesSynchronize(domain, user, host) else {
-            throw SleepError("无法同步当前用户的屏幕保护程序设置。")
+            throw SleepError(.saverSyncFailed)
         }
         guard let raw = CFPreferencesCopyValue(key, domain, user, host) else { return nil }
         guard let number = raw as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
             let value = Int(number.stringValue), value >= 0
         else {
-            throw SleepError("屏幕保护程序的时间格式不受支持，未覆盖原设置。")
+            throw SleepError(.saverUnsupported)
         }
         return value
     }
 
     func set(_ seconds: Int?) throws {
         guard !CFPreferencesAppValueIsForced(key, domain) else {
-            throw SleepError("屏幕保护程序由管理配置控制，无法更改。")
+            throw SleepError(.saverManaged)
         }
         let value = seconds.map { NSNumber(value: $0) }
         CFPreferencesSetValue(key, value, domain, user, host)
         guard CFPreferencesSynchronize(domain, user, host) else {
-            throw SleepError("无法保存屏幕保护程序时间。")
+            throw SleepError(.saverSaveFailed)
         }
     }
 }

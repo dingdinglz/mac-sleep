@@ -7,7 +7,7 @@ final class PrivateListener {
     let path: String
     private var descriptor: Int32
     private var closed = false
-    private static let unavailable = SleepError("无法建立本地授权通道，请重新打开长明。")
+    private static let unavailable = SleepError(.channelFailed)
 
     init() throws {
         let directory = "/private/tmp/com.dingdinglz.MacSleep.\(UUID().uuidString)"
@@ -57,8 +57,8 @@ final class PrivateListener {
             }
             return try LocalChannel(descriptor: fd)
         }
-        if process.isRunning { throw SleepError("授权等待超时，请重新授权。") }
-        throw SleepError("未获管理员授权。你仍可查看设置，稍后再授权。")
+        if process.isRunning { throw SleepError(.authorizationTimeout) }
+        throw SleepError(.authorizationDenied)
     }
 
     func close() {
@@ -74,7 +74,7 @@ final class PrivateListener {
 }
 
 final class LocalChannel {
-    static let disconnected = SleepError("本次授权已断开，请重新授权。")
+    static let disconnected = SleepError(.disconnected)
     private var descriptor: Int32
     var isOpen: Bool {
         guard descriptor >= 0 else { return false }
