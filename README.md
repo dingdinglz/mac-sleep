@@ -1,7 +1,7 @@
 <div align="center">
   <img src="Docs/icon.png" width="128" height="128" alt="MacSleep app icon">
   <h1>MacSleep</h1>
-  <p>Keep your Mac and display awake from the menu bar, then get your original timers back.</p>
+  <p>Keep your Mac running from the menu bar, even with the lid closed, then get your original timers back.</p>
   <p>
     <img src="https://img.shields.io/badge/macOS-14%2B-blue?style=flat-square" alt="macOS 14 or later">
     <img src="https://img.shields.io/badge/Swift-6-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6">
@@ -15,10 +15,18 @@
   <img width="345" src="Docs/en/awake.png" alt="Stay Awake with all three timers set to Never and a Show Backup button">
 </p>
 
-MacSleep (长明) is a native menu bar app that turns off system sleep, the screen saver and display sleep in one click. It backs up your timers first, so switching back restores each one to its previous value.
+MacSleep (长明) is a native menu bar app that turns off system sleep, the screen saver and display sleep in one click. Your Mac keeps working with the lid closed, so coding agents and other long jobs can carry on. MacSleep backs up your timers first, so switching back restores each one to its previous value.
+
+## Use cases
+
+- **Coding agents.** Leave Claude Code, Codex or another local agent working on a long task, close the lid and come back to the result.
+- **Long-running jobs.** Let builds, test suites, downloads, model training and data processing finish without sleep interrupting them.
+- **Remote access.** Keep your Mac reachable over SSH or screen sharing while it sits closed on your desk.
+- **Always-on display.** Keep a dashboard, log or presentation visible with the lid open.
 
 ## Features
 
+- **Works with the lid closed**, with no external display, keyboard or power adapter required.
 - **One-click switching** between Normal Mode and Stay Awake.
 - **Separate timers** for the screen saver, display on battery and display on AC power, each backed up and restored independently.
 - **Verified backups** saved before any setting changes and kept until the restored values have been read back.
@@ -56,7 +64,7 @@ Right-click the icon for **Open at Login** and **Language**. In the panel, press
 If you quit while your Mac is being kept awake, choose **Restore and Quit** to go back to normal, or **Quit Without Restoring** to stay awake. Your backup is kept for the next launch.
 
 > [!WARNING]
-> Stay Awake disables system sleep for the whole Mac and uses more power. Restore Normal Mode before closing the lid or putting your Mac in a bag, and lock your Mac when you step away.
+> With Stay Awake on, closing the lid no longer puts your Mac to sleep. It keeps using power and producing heat. Leave it on a hard, ventilated surface, plug it in for long jobs, and restore Normal Mode before putting it in a bag. Lock your Mac when you step away.
 
 ## How it works
 
@@ -77,7 +85,11 @@ The [verification notes](Docs/verification.en.md) cover the design, test results
 
 ### How is this different from `caffeinate`?
 
-`caffeinate` asks macOS to stay awake while a process is running. MacSleep changes the power settings themselves, so they stay in effect until you restore them, even after you quit without restoring.
+`caffeinate` asks macOS to stay awake while a process is running, but a MacBook normally still sleeps when you close the lid. MacSleep disables system sleep, which covers closing the lid too. It changes the power settings themselves, so they stay in effect until you restore them, even after you quit without restoring.
+
+### Can I close the lid while a coding agent is running?
+
+Yes. Choose **Keep Mac Awake**, check that the icon has changed to a sun, then close the lid. The agent keeps running as long as your Mac has power, and an agent that uses an online model also needs a working network connection. Restore Normal Mode when it's done.
 
 ### Why does System Settings still show the old timers?
 
